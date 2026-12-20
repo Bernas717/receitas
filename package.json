@@ -1,8 +1,8 @@
 {
   "name": "receitas",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "Receitas — guardar receitas e calcular quantidades",
+  "description": "Receitas de pão — guardar receitas e calcular quantidades, empelos e divisoras",
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^6.2.0"
