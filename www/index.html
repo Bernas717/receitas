@@ -191,6 +191,10 @@
   .tag.ref{background:#dff0dd;color:var(--green-dark)}
   .tag.ext{background:#e3eef7;color:var(--blue)}
   .tag.fas{background:#ece4f7;color:#6b46a8}
+  .div-res{text-align:center;font-size:14px;color:var(--muted);line-height:1.55}
+  .div-res b{color:var(--teal)}
+  .div-res .grande{font-size:26px;font-weight:800;color:var(--green-dark);line-height:1.1;margin:4px 0 2px}
+  .div-res .sobra{margin-top:6px;font-size:12.5px}
   .legend{font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6}
 
   .prep{padding-left:20px;margin:0}
@@ -496,38 +500,6 @@
   .upd a{color:inherit;font-weight:800}
   .upd b{display:block;margin-bottom:3px;font-size:14px}
 
-  /* ---------- ESCOLHA DE ÁREA ---------- */
-  .cats{flex:1;display:flex;flex-direction:column;padding:26px 20px calc(24px + env(safe-area-inset-bottom));
-    min-height:100dvh;background:linear-gradient(160deg,#f4faf6 0%,#e4f2ea 100%)}
-  .cats-top{display:flex;align-items:flex-start;gap:12px;margin-bottom:22px}
-  .cats-top .t{flex:1;min-width:0}
-  .cats-top h1{margin:0;font-size:24px;font-weight:800;color:var(--teal);line-height:1.15}
-  .cats-top .s{color:var(--muted);font-size:13.5px;margin-top:5px}
-  .cats-top .sair{flex:none;width:42px;height:42px;border-radius:12px;background:#fff;border:1px solid var(--line);
-    display:flex;align-items:center;justify-content:center;color:var(--red);box-shadow:var(--shadow)}
-  .cats-top .sair svg{width:20px;height:20px}
-  .cat-b{display:flex;align-items:center;gap:14px;width:100%;text-align:left;
-    background:#fff;border:1.5px solid var(--line);border-radius:var(--radius);
-    padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
-  .cat-b:active{border-color:var(--green);background:#f7fcf7}
-  .cat-b.ultima{border-color:var(--green)}
-  .cat-b .ic{width:52px;height:52px;flex:none;border-radius:14px;background:#eaf6ea;color:var(--green-dark);
-    display:flex;align-items:center;justify-content:center}
-  .cat-b .ic svg{width:30px;height:30px}
-  .cat-b .tx{flex:1;min-width:0}
-  .cat-b .tx .n{font-weight:800;font-size:17px;color:var(--teal);display:flex;align-items:center;gap:8px}
-  .cat-b .tx .n .marca{font-size:9px;font-weight:800;letter-spacing:.4px;background:#dff0dd;color:var(--green-dark);padding:2px 6px;border-radius:5px}
-  .cat-b .tx .d{color:var(--muted);font-size:13px;margin-top:3px;line-height:1.35}
-  .cat-b .cnt{flex:none;text-align:right;color:var(--muted);font-size:12px;font-weight:700;line-height:1.2}
-  .cat-b .cnt b{display:block;font-size:20px;color:var(--teal)}
-  .cats-rodape{margin-top:auto;padding-top:18px;text-align:center;color:var(--muted);font-size:12px}
-
-  /* área atual no cabeçalho */
-  .hdr .area{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.12);
-    padding:7px 9px;border-radius:10px;font-size:12.5px;font-weight:700;max-width:132px}
-  .hdr .area svg{width:16px;height:16px;flex:none;opacity:.85}
-  .hdr .area .an{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-
   /* ---------- REGISTO DE ALTERAÇÕES ---------- */
   .ver-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:12px;overflow:hidden}
   .ver-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:13px 15px;border-bottom:1px solid var(--line)}
@@ -599,10 +571,14 @@
 const K = {
   users:'padaria_v2_users', recipes:'padaria_v2_recipes',
   config:'padaria_v2_config', session:'padaria_v2_session', recent:'padaria_v2_recent',
-  ultimaCat:'padaria_v2_ultima_categoria'
+  ultimaCat:'padaria_v2_ultima_categoria', bloqueio:'padaria_v2_bloqueio'
 };
 
-/* As quatro áreas. A ordem aqui é a ordem no ecrã de escolha. */
+/* A app é só de pão. As outras áreas ficam definidas só para que receitas
+   antigas de sopas, cozinha, etc. continuem guardadas sem estragar: não
+   aparecem em lado nenhum, mas saem na cópia de segurança. Sem isto, o
+   migrate atirava-as todas para a Padaria. */
+const AREA='pao';
 const CATEGORIAS = [
   {id:'pao',        nome:'Padaria',    desc:'Pão, carcaças e massas levedadas'},
   {id:'sopa',       nome:'Sopas',      desc:'Caldos, cremes e canjas'},
@@ -639,6 +615,14 @@ const SUBS = {
 function subsDe(id){ return SUBS[id] || []; }
 
 const DIFICULDADES = ['Fácil','Média','Difícil'];
+
+/* Divisoras da padaria: cada empelo é cortado em 20 ou 30 pães.
+   Peso do empelo = peso por unidade × divisora (Papo Seco: 70 g × 30 = 2,100 kg). */
+const DIVISORAS = [20, 30];
+function divisoraDe(r){ return DIVISORAS.indexOf(+r.divisora)>=0 ? +r.divisora : 30; }
+/* a do ecrã: a da receita, ou a que escolheste ali no momento */
+function divAtual(r){ return DIVISORAS.indexOf(+STATE.div)>=0 ? +STATE.div : divisoraDe(r); }
+function pesoEmpelo(r, n){ return (+r.pesoMassa||0)*(n||divAtual(r))/1000; }   // kg
 
 const ORDENS = [
   {id:'az',    nome:'Nome (A-Z)'},
@@ -703,8 +687,40 @@ function iconeCat(id){ return {pao:'bread',sopa:'sopa',cozinha:'cozinha',pastela
    tipos: add (adição) · chg (alteração) · fix (correção) · rem (remoção) */
 
 const CHANGELOG = [
- { v:'0.4', data:'05-10-2026', nota:'Atualizações pelo GitHub, cópias de segurança e nome novo.',
+ { v:'0.5', data:'20-12-2026', nota:'A app volta a ser só de pão.',
    linhas:[
+     ['rem','Acabou o ecrã de escolha de área depois do PIN. Entras diretamente nas receitas de pão.'],
+     ['rem','Saiu o botão de trocar de área do cabeçalho: fica só o teu nome e o botão de sair.'],
+     ['rem','No formulário já não se pode mudar a receita de área.'],
+     ['chg','As receitas de Sopas, Cozinha, Pastelaria e Temperos que já tinhas não foram apagadas: ficam guardadas e escondidas, e continuam a ir na cópia de segurança. As Definições dizem quantas são e deixam apagá-las.'],
+     ['chg','A exportação para Excel leva só as receitas de pão.'],
+     ['add','Divisora em cada receita, de 20 ou de 30. As receitas das fichas já vêm com a delas: Pão da Avó de 20, as outras de 30.'],
+     ['add','Cartão Divisora no ecrã da receita: peso de cada empelo (peso por unidade × 20 ou 30), quantos empelos dá a massa calculada e o que sobra. Dá para trocar entre 20 e 30 ali mesmo.'],
+     ['add','No Calcular, um terceiro modo: Por empelos. Escreves quantos empelos queres e a receita escala para isso.'],
+     ['chg','O ecrã de entrada diz "receitas de pão" em vez de "do trabalho e de casa", e o exemplo da preparação no formulário passou a ser de pão em vez de refogado.'],
+     ['fix','O Início mandava tocar na estrela para marcar uma favorita, mas o botão é um coração desde a 0.3.'],
+   ]},
+
+ { v:'0.4', data:'05-10-2026', nota:'Atualizações pelo GitHub, cópias de segurança, nome novo e uma revisão de segurança.',
+   linhas:[
+     ['fix','A app ficava com o ecrã branco e sem saída se o armazenamento do telemóvel estivesse cheio quando ela abria. O aviso de falta de espaço era dado antes de a app estar pronta para o mostrar, e isso rebentava tudo.'],
+     ['fix','Qualquer erro não previsto deixava o ecrã branco, sem forma de voltar. Agora aparece um ecrã a dizer o que falhou, com um botão para voltar ao início e outro para guardar logo uma cópia de segurança. As receitas nunca estiveram em risco.'],
+     ['fix','O botão Guardar dizia "Receita guardada" mesmo quando não havia espaço e nada tinha sido guardado. Ao reabrir a app, a receita não estava lá.'],
+     ['fix','Uma receita de exemplo apagada voltava sozinha na atualização seguinte da app. Agora fica registada como apagada.'],
+     ['fix','Uma receita tua com o mesmo nome de uma de exemplo era confundida com ela, e a de exemplo desaparecia da lista.'],
+     ['fix','Restaurar um ficheiro exportado por uma versão antiga substituía tudo sem perguntar nada. Agora pergunta sempre, nos dois formatos, e diz quantas receitas vai apagar.'],
+     ['fix','Fotografias normais de telemóvel eram recusadas por um limite de 5 MB à entrada. O que interessa é o tamanho depois de reduzida, e esse limite mantém-se.'],
+     ['fix','Fotografias tiradas de pé apareciam deitadas em alguns telemóveis.'],
+     ['fix','O botão Limpar aparecia na secção "Abertas recentemente" mesmo quando a área não tinha nenhuma.'],
+     ['fix','Arrastar ingredientes para os reordenar podia travar a meio do movimento.'],
+     ['chg','O PIN deixa de ser guardado tal como o escreves: fica só uma impressão digital dele, que serve para o confirmar mas não para o ler. Quem já tinha PIN não precisa de fazer nada — a conversão é automática na primeira abertura.'],
+     ['chg','Cinco PIN errados e a app passa a esperar, com a espera a dobrar. Antes, fechar e reabrir devolvia tentativas novas, o que era o mesmo que não haver limite.'],
+     ['chg','A cópia de segurança já não leva utilizadores nem PIN, e ao restaurar só são aceites as definições inofensivas. Uma cópia alterada podia desligar o bloqueio da app ou apontar as atualizações para outro repositório.'],
+     ['chg','Na exportação para Excel, um nome começado por = ou @ já não é lido pelo Excel como fórmula.'],
+     ['chg','As fotografias passam a ocupar no máximo 105 KB em vez de 234 KB. O armazenamento do telemóvel são cerca de 5 MB: antes enchia-se às 21 receitas com foto, agora dá para mais de 45. Na lista não se nota diferença.'],
+     ['chg','As Definições avisam quando o armazenamento está quase cheio, em vez de deixar descobrir quando já não guarda.'],
+     ['chg','A pesquisa espera que pares de escrever antes de refazer a lista. Escrever "caldo verde" fazia onze listas, agora faz uma.'],
+     ['chg','A verificação de atualizações desiste ao fim de 12 segundos em vez de ficar presa no "A verificar...", e dois toques seguidos no botão já não se atropelam.'],
      ['chg','A app passou a chamar-se Receitas. Deixou de ser só da padaria há muito: tem sopas, cozinha, pastelaria e temperos. A área da Padaria mantém o nome.'],
      ['chg','Ícone novo — um livro de receitas — no lugar da espiga.'],
      ['add','Verificar atualizações nas Definições: a app pergunta ao GitHub qual é a última versão publicada e dá o link para a descarregar.'],
@@ -713,6 +729,8 @@ const CHANGELOG = [
      ['add','Exportar para Excel: uma folha .csv com todas as receitas, uma linha por ingrediente.'],
      ['add','As Definições mostram quanto espaço os dados ocupam e quantas receitas têm foto.'],
      ['chg','O restauro aceita tanto as cópias novas como os ficheiros exportados pelas versões anteriores.'],
+     ['fix','As unidades dos ingredientes (ml, dl, colheres, dentes, q.b.) voltavam a gramas sempre que a app era aberta. A normalização que corre no arranque reconstruía cada ingrediente e deixava a unidade de fora.'],
+     ['fix','Ao restaurar uma cópia de segurança, todas as receitas iam parar à Padaria. O restauro reconstruía cada receita campo a campo e deixava a área de fora, junto com as marcas que evitam receitas de exemplo duplicadas. O ficheiro da cópia estava correto — era a leitura que não estava.'],
    ]},
 
  { v:'0.3', data:'28-09-2026', nota:'Uma versão por dia.',
@@ -835,22 +853,102 @@ function load(key, def){ try{ const v=localStorage.getItem(key); return v?JSON.p
 function loadS(key, def){ try{ const v=sessionStorage.getItem(key); return v?JSON.parse(v):def; }catch(e){ return def; } }
 function saveS(key, val){ try{ sessionStorage.setItem(key, JSON.stringify(val)); }catch(e){} }
 function dropS(key){ try{ sessionStorage.removeItem(key); }catch(e){} }
+/* O toast vive aqui em cima porque o save pode falhar logo no arranque,
+   antes de o resto do ficheiro ter corrido. */
+let toastT; let aviso='';
+
+/* Devolve true se guardou mesmo. Quem chama TEM de olhar para o resultado:
+   antes isto engolia o erro e a app dizia "Receita guardada" quando não
+   tinha guardado nada — ao reabrir, a receita não estava lá. */
 function save(key, val){
-  try{ localStorage.setItem(key, JSON.stringify(val)); }
+  try{ localStorage.setItem(key, JSON.stringify(val)); return true; }
   catch(e){
     /* quase sempre é o armazenamento cheio, e quase sempre por causa das fotos */
     toast('Sem espaço para guardar. Apaga fotos de receitas antigas.');
+    return false;
   }
 }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 
+/* ---------- PIN ----------
+   O PIN deixa de ser guardado como o escreveste. Fica só a "impressão
+   digital" dele (SHA-256 com um sal próprio de cada utilizador): dá para
+   confirmar se o PIN está certo, mas não dá para ler o PIN a partir dela.
+   Isto importa porque muita gente usa o mesmo PIN no telemóvel e no banco. */
+function salNovo(){
+  const a=new Uint8Array(12);
+  if(typeof crypto!=='undefined' && crypto.getRandomValues) crypto.getRandomValues(a);
+  else for(let i=0;i<a.length;i++) a[i]=Math.floor(Math.random()*256);
+  return [...a].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function hashSimples(s){            /* reserva, para quando não há crypto.subtle */
+  let a=0x811c9dc5, b=0x01000193;
+  for(let i=0;i<s.length;i++){ a^=s.charCodeAt(i); a=Math.imul(a,b)>>>0; }
+  let c=a; let out='';
+  for(let k=0;k<8;k++){ c=Math.imul(c^(c>>>15), 0x2545f491)>>>0; out+=c.toString(16).padStart(8,'0'); }
+  return 'f1$'+out;
+}
+function hashPin(pin, sal){
+  const texto=sal+':'+pin+':receitas';
+  if(typeof crypto!=='undefined' && crypto.subtle && typeof TextEncoder!=='undefined'){
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto))
+      .then(buf=>'s256$'+[...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join(''))
+      .catch(()=>hashSimples(texto));
+  }
+  return Promise.resolve(hashSimples(texto));
+}
+/* Põe o PIN no utilizador, já cifrado */
+function definirPin(u, pin){
+  u.pinSal = salNovo();
+  return hashPin(pin, u.pinSal).then(h=>{ u.pinHash=h; delete u.pin; return u; });
+}
+/* Confirma. Aceita o formato antigo (em claro) uma única vez e converte-o. */
+function conferirPin(u, pin){
+  if(u.pinHash && u.pinSal) return hashPin(pin, u.pinSal).then(h=>h===u.pinHash);
+  if(u.pin) {                                      // dados de uma versão antiga
+    if(String(u.pin)!==String(pin)) return Promise.resolve(false);
+    return definirPin(u,pin).then(()=>{ save(K.users,users); return true; });
+  }
+  return Promise.resolve(false);
+}
+function temPin(u){ return !!(u && (u.pinHash || u.pin)); }
+
+/* ---------- Travão a tentativas ----------
+   Cinco erros e a app espera, com a espera a dobrar. Guardado no
+   armazenamento: fechar e reabrir a app já não devolvia três tentativas
+   novas, que era o mesmo que não haver limite nenhum. */
+function lerBloqueios(){ const b=load(K.bloqueio,{}); return (b&&typeof b==='object')?b:{}; }
+function bloqueioDe(id){
+  const b=lerBloqueios()[id];
+  if(!b) return {falhas:0, ate:0};
+  return {falhas:+b.falhas||0, ate:+b.ate||0};
+}
+function segundosEmFalta(id){
+  const b=bloqueioDe(id);
+  return b.ate>Date.now() ? Math.ceil((b.ate-Date.now())/1000) : 0;
+}
+function registarFalha(id){
+  const todos=lerBloqueios();
+  const b=bloqueioDe(id);
+  b.falhas++;
+  if(b.falhas>=PIN_FALHAS){
+    const voltas=Math.floor(b.falhas/PIN_FALHAS);
+    const espera=Math.min(15*60, 60*Math.pow(2, voltas-1));   // 1, 2, 4, 8, 15 min
+    b.ate=Date.now()+espera*1000;
+  }
+  todos[id]=b; save(K.bloqueio,todos);
+  return b;
+}
+function limparFalhas(id){ const todos=lerBloqueios(); delete todos[id]; save(K.bloqueio,todos); }
+const PIN_FALHAS=5;
+
 /* ---------- Estado ---------- */
 let STATE = {
-  screen:'login', tab:'inicio', view:'list', categoria:null,
-  pinUser:null, pinBuf:'', pinAttempts:3, pinSetup:null,
+  screen:'login', tab:'inicio', view:'list', categoria:AREA,
+  pinUser:null, pinBuf:'', pinSetup:null,
   currentUser:null, activeRecipe:null, editRecipe:null,
   search:'', calcMode:'farinha', calcValue:null, foldOpen:false, trocarArea:false, tempoUn:'min',
-  sub:'', ordem:'az', vista:'lista', aba:'ingredientes', cozinhar:null, passo:0, escalaAberta:false, updInfo:null,
+  sub:'', ordem:'az', vista:'lista', aba:'ingredientes', cozinhar:null, passo:0, escalaAberta:false, updInfo:null, div:null,
 };
 
 let users   = load(K.users, []);
@@ -861,9 +959,19 @@ if(config.repo===undefined) config.repo='Bernas717/receitas';
 if(config.appName==='Padaria'){ config.appName='Receitas'; save(K.config,config); }
 let recent  = load(K.recent, []);
 
+/* Quem já tinha o PIN guardado em claro (versões até à 0.4) passa a tê-lo
+   cifrado, sem precisar de fazer nada. Corre em segundo plano. */
+(function limparPinsAntigos(){
+  const velhos=users.filter(u=>u.pin && !u.pinHash);
+  if(!velhos.length) return;
+  Promise.all(velhos.map(u=>definirPin(u,String(u.pin))))
+    .then(()=>save(K.users,users))
+    .catch(()=>{});
+})();
+
 /* Versão do conjunto de receitas de exemplo. Sobe sempre que o seed muda,
    para que quem já tem dados guardados receba as correções. */
-const SEED_VER = 6;   /* 4: limpeza de duplicados criados pelas versões 0.3 a 0.5 */
+const SEED_VER = 7;   /* 7: divisora de cada pão */   /* 4: limpeza de duplicados criados pelas versões 0.3 a 0.5 */
 
 if(recipes===null){ recipes = seedRecipes(); config.seedVer = SEED_VER; save(K.config, config); }
 recipes = recipes.map(migrate);
@@ -878,13 +986,18 @@ save(K.recipes, recipes);
    Uma receita de exemplo que tenhas editado fica marcada (dirty) e nunca é substituída. */
 function reconcileSeed(list){
   const fresh = seedRecipes().map(migrate);
+  const apagados = Array.isArray(config.seedApagados) ? config.seedApagados : [];
   let out = list.slice();
   let n = 0;
 
   /* 1º passo: versões antigas perdiam a marca ao guardar, ficando "órfãs".
      Reatribuir a marca pelo nome, para que o passo seguinte as reconheça
-     como sendo a mesma receita e não crie mais uma cópia. */
+     como sendo a mesma receita e não crie mais uma cópia.
+     Só se a receita de exemplo não estiver já na lista: senão uma receita
+     TUA com o mesmo nome era confundida com ela, e a de exemplo desaparecia. */
   fresh.forEach(f=>{
+    if(out.some(r=>r.seedId===f.seedId)) return;          // a de exemplo já lá está
+    if(apagados.indexOf(f.seedId)>=0) return;             // apagaste-a de propósito
     const o = out.findIndex(r=>!r.seedId && r.nome.trim().toLowerCase()===f.nome.trim().toLowerCase());
     if(o >= 0){ out[o].seedId=f.seedId; out[o].dirty=true; }
   });
@@ -892,6 +1005,9 @@ function reconcileSeed(list){
   /* 2º passo: atualizar as que não foram tocadas por ti */
   fresh.forEach(f=>{
     const i = out.findIndex(r=>r.seedId===f.seedId);
+    /* Apagaste esta receita de exemplo: não voltar a metê-la. Antes voltava
+       sozinha a cada atualização da app. */
+    if(i < 0 && apagados.indexOf(f.seedId)>=0) return;
     if(i < 0){ out.push(f); n++; return; }
     if(out[i].dirty) return;
     f.id = out[i].id;                 // manter o id (favoritos e recentes continuam a apontar)
@@ -929,18 +1045,22 @@ if(savedSession && savedSession.uid){
   const u = users.find(x=>x.id===savedSession.uid);
   if(u){
     STATE.currentUser = u;
-    STATE.categoria   = savedSession.cat || null;
-    STATE.screen      = STATE.categoria ? 'app' : 'categoria';
+    STATE.categoria   = AREA;
+    STATE.screen      = 'app';
   }
 }
 
 /* Migração / normalização de receitas antigas */
 function migrate(r){
-  r.ingredientes = (r.ingredientes||[]).map(i=>({
+  /* Copiar o ingrediente e só normalizar o que é preciso. Antes isto
+     reconstruía campo a campo e deixava a "unidade" de fora — como o migrate
+     corre a cada arranque, as unidades voltavam todas a gramas. */
+  r.ingredientes = (r.ingredientes||[]).map(i=>Object.assign({}, i, {
     nome:i.nome||'', qtd:+i.qtd||0, farinha:!!i.farinha,
     extra: i.extra!==undefined ? !!i.extra : /tender|arroz/i.test(i.nome||''),
     fases: Array.isArray(i.fases)
-      ? i.fases.map(f=>({nome:f.nome||'', qtd:+f.qtd||0})).filter(f=>f.nome!==''||f.qtd>0)
+      ? i.fases.map(f=>Object.assign({}, f, {nome:f.nome||'', qtd:+f.qtd||0}))
+               .filter(f=>f.nome!==''||f.qtd>0)
       : []
   }));
   if(typeof r.refIdx!=='number' || !r.ingredientes[r.refIdx]){
@@ -959,6 +1079,8 @@ function migrate(r){
   if(DIFICULDADES.indexOf(r.dificuldade)<0) r.dificuldade='Fácil';
   if(subsDe(r.categoria).indexOf(r.sub)<0) r.sub='';
   if(!r.criada) r.criada=0;
+  /* receitas de antes da 0.6 não tinham divisora; o Pão da Avó é de 20 */
+  if(DIVISORAS.indexOf(+r.divisora)<0) r.divisora = r.seedId==='avo' ? 20 : 30;
   return r;
 }
 
@@ -997,6 +1119,7 @@ function factorOf(r){
   if(isNaN(v)||v<=0) return 1;
   let f=1;
   if(STATE.calcMode==='farinha'){ const b=baseRef(r); f = b>0 ? v/b : 1; }
+  else if(STATE.calcMode==='empelos'){ const b=baseYield(r); const pe=pesoEmpelo(r); f = (b>0&&pe>0) ? (v*pe)/b : 1; }
   else { const b=baseYield(r); const pm=+r.pesoMassa||0; f = (b>0&&pm>0) ? (v*pm/1000)/b : 1; }
   return (isFinite(f)&&f>0) ? f : 1;
 }
@@ -1007,11 +1130,36 @@ function factorOf(r){
 const $app = document.getElementById('app');
 
 function render(){
-  if(STATE.screen==='login')     return renderLogin();
-  if(STATE.screen==='pin')       return renderPin();
-  if(STATE.screen==='categoria') return renderCategorias();
-  if(STATE.cozinhar)             return renderCozinhar();
-  return renderApp();
+  try{
+    if(STATE.screen==='login')     renderLogin();
+    else if(STATE.screen==='pin')       renderPin();
+    else if(STATE.cozinhar)             renderCozinhar();
+    else renderApp();
+  }catch(e){ return ecraDeErro(e); }
+  /* avisos que apareceram antes de haver ecrã (armazenamento cheio, por ex.) */
+  if(aviso){ const m=aviso; aviso=''; setTimeout(()=>toast(m), 400); }
+}
+
+/* Em vez do ecrã branco: diz o que se passou e deixa sair dali.
+   Um erro no desenho de um ecrã não pode deixar a app inutilizável. */
+function ecraDeErro(e){
+  try{
+    $app.innerHTML=`
+    <div class="login">
+      <div class="brand">
+        <h1>Algo correu mal</h1>
+        <div class="sub">A app não conseguiu desenhar este ecrã. Os teus dados estão guardados.</div></div>
+      <div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;margin:14px 0">
+        <code style="font-size:12px;word-break:break-word;color:var(--muted)">${esc(String(e&&e.message||e))}</code></div>
+      <button class="btn" id="errVoltar">Voltar ao início</button>
+      <button class="btn ghost" id="errCopia" style="margin-top:8px">Guardar cópia de segurança</button>
+    </div>`;
+    const v=document.getElementById('errVoltar');
+    if(v) v.onclick=()=>{ STATE.cozinhar=null; STATE.editRecipe=null; STATE.activeRecipe=null;
+      STATE.view='list'; STATE.tab='inicio'; STATE.screen=STATE.currentUser?'app':'login'; render(); };
+    const c=document.getElementById('errCopia');
+    if(c) c.onclick=()=>{ try{ fazerBackup(); }catch(_){} };
+  }catch(_){ /* se até isto falhar, não há mais nada a fazer */ }
 }
 
 /* ---------------- LOGIN ---------------- */
@@ -1028,7 +1176,7 @@ function renderLogin(){
     <div class="brand">
       <div class="mark" style="color:var(--green-dark)">${IC.wheat}</div>
       <h1>${esc(config.appName||'Receitas')}</h1>
-      <div class="sub">do trabalho e de casa</div>
+      <div class="sub">receitas de pão</div>
     </div>
     <div class="field">
       <label>Nome <span class="req">*</span></label>
@@ -1047,12 +1195,15 @@ function renderLogin(){
     if(!nm){ toast('Escreve um nome'); nameInput.focus(); return; }
     if(users.some(u=>u.name.toLowerCase()===nm.toLowerCase())){ toast('Esse utilizador já existe'); return; }
     if(config.requirePin){ STATE.pinSetup={name:nm,step:1,first:''}; STATE.pinBuf=''; STATE.screen='pin'; render(); }
-    else { const u={id:uid(),name:nm,pin:''}; users.push(u); save(K.users,users); enterApp(u); }
+    else { const u={id:uid(),name:nm}; users.push(u); save(K.users,users); enterApp(u); }
   };
   $app.querySelectorAll('[data-login]').forEach(el=>el.onclick=(e)=>{
     if(e.target.closest('[data-del-user]')) return;
     const u=users.find(x=>x.id===el.dataset.login); if(!u) return;
-    if(config.requirePin && u.pin){ STATE.pinUser=u; STATE.pinBuf=''; STATE.pinAttempts=3; STATE.screen='pin'; render(); }
+    if(config.requirePin && temPin(u)){ STATE.pinUser=u; STATE.pinBuf=''; STATE.screen='pin'; render(); }
+    /* o bloqueio estava ligado depois de este utilizador ter sido criado:
+       pede-lhe um PIN agora, em vez de o deixar entrar sem nada */
+    else if(config.requirePin){ STATE.pinSetup={name:u.name,step:1,first:'',existente:u.id}; STATE.pinBuf=''; STATE.screen='pin'; render(); }
     else enterApp(u);
   });
   $app.querySelectorAll('[data-del-user]').forEach(el=>el.onclick=()=>{
@@ -1066,11 +1217,22 @@ function renderPin(){
   const who = setup ? setup.name : (STATE.pinUser?STATE.pinUser.name:'');
   const title = setup ? (setup.step===1?'Defina um PIN de 4 dígitos':'Confirme o PIN') : 'Digite o seu PIN';
   const dots = [0,1,2,3].map(i=>`<div class="dot ${i<STATE.pinBuf.length?'on':''}"></div>`).join('');
-  const att = setup ? '' : `Tem ${STATE.pinAttempts} tentativa${STATE.pinAttempts===1?'':'s'}.`;
+
+  /* Espera depois de vários erros. Fica guardada, por isso fechar a app
+     não a apaga. */
+  const espera = (!setup && STATE.pinUser) ? segundosEmFalta(STATE.pinUser.id) : 0;
+  const falhas = (!setup && STATE.pinUser) ? bloqueioDe(STATE.pinUser.id).falhas : 0;
+  let att='';
+  if(!setup){
+    if(espera>0) att = espera>=60
+      ? `Demasiados erros. Tenta dentro de ${Math.ceil(espera/60)} minuto${Math.ceil(espera/60)===1?'':'s'}.`
+      : `Demasiados erros. Tenta dentro de ${espera} segundo${espera===1?'':'s'}.`;
+    else { const resta=PIN_FALHAS-(falhas%PIN_FALHAS); att=`${resta} tentativa${resta===1?'':'s'} antes de a app esperar.`; }
+  }
   const keys = [1,2,3,4,5,6,7,8,9,'blank',0,'del'].map(k=>{
     if(k==='blank') return `<div class="key blank"></div>`;
-    if(k==='del')   return `<button class="key del" data-k="del">⌫</button>`;
-    return `<button class="key" data-k="${k}">${k}</button>`;
+    if(k==='del')   return `<button class="key del" data-k="del"${espera?' disabled':''}>⌫</button>`;
+    return `<button class="key" data-k="${k}"${espera?' disabled':''}>${k}</button>`;
   }).join('');
 
   $app.innerHTML=`
@@ -1084,8 +1246,14 @@ function renderPin(){
 
   document.getElementById('pinBack').onclick=()=>{ STATE.pinSetup=null; STATE.pinUser=null; STATE.pinBuf=''; STATE.screen='login'; render(); };
   $app.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>pinPress(b.dataset.k));
+  /* enquanto está à espera, vai acertando o texto sozinho */
+  clearTimeout(relogioPin);
+  if(espera>0) relogioPin=setTimeout(()=>{ if(STATE.screen==='pin') renderPin(); }, 1000);
 }
+let relogioPin=null, pinOcupado=false;
 function pinPress(k){
+  if(pinOcupado) return;
+  if(!STATE.pinSetup && STATE.pinUser && segundosEmFalta(STATE.pinUser.id)>0) return;
   if(k==='del'){ STATE.pinBuf=STATE.pinBuf.slice(0,-1); return renderPin(); }
   if(STATE.pinBuf.length>=4) return;
   STATE.pinBuf+=k; renderPin();
@@ -1096,74 +1264,46 @@ function pinComplete(){
   if(setup){
     if(setup.step===1){ setup.first=STATE.pinBuf; setup.step=2; STATE.pinBuf=''; return renderPin(); }
     if(STATE.pinBuf===setup.first){
-      const u={id:uid(),name:setup.name,pin:setup.first}; users.push(u); save(K.users,users);
-      STATE.pinSetup=null; enterApp(u);
+      pinOcupado=true;
+      /* um utilizador antigo a ganhar PIN agora, ou um novo de raiz */
+      const existente = setup.existente ? users.find(x=>x.id===setup.existente) : null;
+      const u = existente || {id:uid(), name:setup.name};
+      definirPin(u, setup.first).then(()=>{
+        if(!existente) users.push(u);
+        save(K.users,users);
+        limparFalhas(u.id);
+        pinOcupado=false; STATE.pinSetup=null; enterApp(u);
+      });
     }else{ toast('Os PIN não coincidem'); setup.step=1; setup.first=''; STATE.pinBuf=''; renderPin(); }
     return;
   }
-  if(STATE.pinBuf===STATE.pinUser.pin) enterApp(STATE.pinUser);
-  else{
-    STATE.pinAttempts--; STATE.pinBuf='';
-    if(STATE.pinAttempts<=0){ toast('PIN incorreto'); STATE.pinUser=null; STATE.screen='login'; render(); }
-    else{ toast('PIN incorreto'); renderPin(); }
-  }
+  const u=STATE.pinUser; if(!u) return;
+  if(segundosEmFalta(u.id)>0){ STATE.pinBuf=''; return renderPin(); }
+  pinOcupado=true;
+  conferirPin(u, STATE.pinBuf).then(certo=>{
+    pinOcupado=false;
+    STATE.pinBuf='';
+    if(certo){ limparFalhas(u.id); return enterApp(u); }
+    const b=registarFalha(u.id);
+    if(b.ate>Date.now()) toast('PIN errado. A app vai esperar um pouco.');
+    else toast('PIN incorreto');
+    renderPin();
+  });
 }
-/* Depois do PIN vai-se escolher a área, não direto para a app */
+/* Depois do PIN entra-se direto nas receitas de pão */
 function enterApp(u){
   STATE.currentUser=u; STATE.pinUser=null; STATE.pinBuf=''; STATE.pinSetup=null;
-  STATE.categoria=null; STATE.screen='categoria';
-  STATE.tab='inicio'; STATE.view='list'; STATE.search='';
-  gravarSessao(); render();
-}
-function escolherCategoria(id){
-  STATE.categoria=id; STATE.screen='app';
+  STATE.categoria=AREA; STATE.screen='app';
   STATE.tab='inicio'; STATE.view='list'; STATE.search=''; STATE.activeRecipe=null;
-  save(K.ultimaCat,id); gravarSessao(); render();
+  gravarSessao(); render();
 }
 function gravarSessao(){
   if(STATE.currentUser) saveS(K.session, {uid:STATE.currentUser.id, cat:STATE.categoria});
   else dropS(K.session);
 }
 function logout(){
-  STATE.currentUser=null; STATE.categoria=null; STATE.screen='login';
+  STATE.currentUser=null; STATE.screen='login';
   dropS(K.session); render();
-}
-
-/* ---------------- ESCOLHA DE ÁREA ---------------- */
-function contaCat(id){ return recipes.filter(r=>r.categoria===id).length; }
-
-function renderCategorias(){
-  const nome=(STATE.currentUser?STATE.currentUser.name:'').split(' ')[0];
-  const ultima=load(K.ultimaCat,null);
-
-  const cartoes=CATEGORIAS.map(c=>{
-    const n=contaCat(c.id);
-    return `
-    <button class="cat-b ${c.id===ultima?'ultima':''}" data-cat="${c.id}">
-      <div class="ic">${IC[iconeCat(c.id)]}</div>
-      <div class="tx">
-        <div class="n">${esc(c.nome)}${c.id===ultima?'<span class="marca">ÚLTIMA</span>':''}</div>
-        <div class="d">${esc(c.desc)}</div>
-      </div>
-      <div class="cnt"><b>${n}</b>${n===1?'receita':'receitas'}</div>
-    </button>`;
-  }).join('');
-
-  $app.innerHTML=`
-    <div class="cats">
-      <div class="cats-top">
-        <div class="t">
-          <h1>Olá, ${esc(nome||'')}</h1>
-          <div class="s">Escolhe a área onde vais trabalhar. Podes trocar a qualquer momento pelo cabeçalho.</div>
-        </div>
-        <button class="sair" id="catSair" aria-label="Terminar sessão">${IC.logout}</button>
-      </div>
-      ${cartoes}
-      <div class="cats-rodape">${esc(config.appName||'Receitas')} · versão ${esc(APP_VER)}</div>
-    </div>`;
-
-  document.getElementById('catSair').onclick=logout;
-  $app.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>escolherCategoria(b.dataset.cat));
 }
 
 /* ---------------- SHELL ---------------- */
@@ -1173,7 +1313,6 @@ function renderApp(){
     <div class="hdr">
       <div class="date" id="hdrDate"></div>
       <div class="right">
-        <button class="area" id="btnArea" aria-label="Trocar de área">${IC[iconeCat(STATE.categoria)]}<span class="an">${esc(cat(STATE.categoria).nome)}</span></button>
         <div class="user">${IC.user}<span class="un">${esc(u?u.name:'')}</span></div>
         <button class="logout" id="btnLogout" aria-label="Sair">${IC.logout}</button>
       </div>
@@ -1201,10 +1340,6 @@ function renderApp(){
   $app.innerHTML = header + `<div class="content${noForm?' com-rodape':''}">${body}</div>` + fab + (noForm?'':nav);
   updateClock();
   document.getElementById('btnLogout').onclick=logout;
-  document.getElementById('btnArea').onclick=()=>{
-    if(STATE.view==='form' && !confirm('Sair sem guardar? As alterações perdem-se.')) return;
-    STATE.screen='categoria'; render();
-  };
   $app.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{
     if(STATE.view==='form' && !confirm('Sair sem guardar? As alterações perdem-se.')) return;
     STATE.tab=b.dataset.tab; STATE.view='list'; STATE.search=''; STATE.activeRecipe=null; render();
@@ -1225,7 +1360,7 @@ function viewInicio(){
 
   const favBlock = favs.length
     ? favs.map(r=>miniCard(r)).join('')
-    : `<div class="mini-empty">Sem favoritas. Abre uma receita e toca na estrela para a fixares aqui.</div>`;
+    : `<div class="mini-empty">Sem favoritas. Abre uma receita e toca no coração para a fixares aqui.</div>`;
 
   const recBlock = recs.length
     ? recs.map(r=>miniCard(r)).join('')
@@ -1251,7 +1386,7 @@ function viewInicio(){
     <div class="sect"><h3>Favoritas</h3>${favs.length?'<button data-goto="receitas">Ver todas</button>':''}</div>
     ${favBlock}
 
-    <div class="sect"><h3>Abertas recentemente</h3>${recent.length?'<button id="clrRecent">Limpar</button>':''}</div>
+    <div class="sect"><h3>Abertas recentemente</h3>${recs.length?'<button id="clrRecent">Limpar</button>':''}</div>
     ${recBlock}
   `;
 }
@@ -1536,7 +1671,9 @@ function viewDetail(){
   const bf=baseFlour(r), by=baseYield(r), bu=baseUnits(r), br=baseRef(r);
   const ref=refIng(r);
   const temPeso=(+r.pesoMassa||0)>0;
-  if(!temPeso && STATE.calcMode==='unidades'){ STATE.calcMode='farinha'; STATE.calcValue=null; }
+  if(!temPeso && STATE.calcMode!=='farinha'){ STATE.calcMode='farinha'; STATE.calcValue=null; }
+  const dv=divAtual(r), pe=pesoEmpelo(r);
+  const baseEmp = pe>0 ? by/pe : 0;
   const factor=factorOf(r);
 
   const rows=r.ingredientes.map((i,idx)=>{
@@ -1597,13 +1734,16 @@ function viewDetail(){
         ${temPeso?`<div class="seg">
           <button data-mode="farinha"  class="${STATE.calcMode==='farinha'?'active':''}">${esc(pf.porBase)}</button>
           <button data-mode="unidades" class="${STATE.calcMode==='unidades'?'active':''}">Por ${esc(pf.unidades)}</button>
+          <button data-mode="empelos"  class="${STATE.calcMode==='empelos'?'active':''}">Por empelos</button>
         </div>`:''}
         <div class="ref-line">${STATE.calcMode==='farinha'
           ? `Referência: <b>${esc(ref?ref.nome:'—')}</b> (base ${nfmt(br,3)} kg)`
+          : STATE.calcMode==='empelos'
+          ? `Base: <b>${nfmt(baseEmp,1)}</b> empelos de ${nfmt(pe,3)} kg · divisora de ${dv}`
           : `Base: <b>${bu}</b> ${esc(pf.unidades)} de ${nfmt(+r.pesoMassa||0,0)} g`}</div>
         <div class="calc-input">
-          <input id="calcVal" inputmode="decimal" value="${STATE.calcValue!=null?esc(String(STATE.calcValue)):''}" placeholder="${STATE.calcMode==='farinha'?nfmt(br,3):String(bu)}">
-          <span class="unit">${STATE.calcMode==='farinha'?'kg':esc(pf.unidade)}</span>
+          <input id="calcVal" inputmode="decimal" value="${STATE.calcValue!=null?esc(String(STATE.calcValue)):''}" placeholder="${STATE.calcMode==='farinha'?nfmt(br,3):STATE.calcMode==='empelos'?nfmt(baseEmp,1):String(bu)}">
+          <span class="unit">${STATE.calcMode==='farinha'?'kg':STATE.calcMode==='empelos'?'empelos':esc(pf.unidade)}</span>
         </div>
         <div class="factor-note" id="factorNote">Fator <b>${nfmt(factor,3)}×</b></div>
       </div>
@@ -1630,8 +1770,29 @@ function viewDetail(){
       </div>
     </div>
 
+    <div class="card">
+      <div class="card-t"><span>Divisora</span></div>
+      <div class="card-b">
+        <div class="seg">${DIVISORAS.map(n=>`<button data-divv="${n}" class="${dv===n?'active':''}">Divisora de ${n}</button>`).join('')}</div>
+        <div class="div-res" id="divRes">${divisoraTexto(r, totMass)}</div>
+      </div>
+    </div>
+
     ${prep}
   `;
+}
+
+/* Quantos empelos dá a massa e o que sobra. Só com peso por unidade. */
+function divisoraTexto(r, massa){
+  const dv=divAtual(r), pe=pesoEmpelo(r), pm=+r.pesoMassa||0;
+  if(!(pe>0)) return `Para calcular os empelos, põe o <b>peso por unidade</b> na Ficha do produto (Editar).`;
+  const n=Math.floor(massa/pe + 1e-9);
+  const sobra=Math.max(0, massa-n*pe);
+  const sobraUn=Math.round(sobra*1000/pm);
+  return `Cada empelo pesa <b>${nfmt(pe,3)} kg</b> · ${dv} pães de ${nfmt(pm,0)} g
+    <div class="grande">${n} ${n===1?'empelo':'empelos'}</div>
+    com ${nfmt(massa,3)} kg de massa
+    ${sobra>0.0005?`<div class="sobra">Sobram <b>${nfmt(sobra,3)} kg</b>${sobraUn?` (${sobraUn} ${sobraUn===1?'pão':'pães'})`:''}</div>`:''}`;
 }
 
 /* ---------------- MODO COZINHAR ---------------- */
@@ -1687,9 +1848,9 @@ function openForm(id){
   if(id){ STATE.editRecipe = JSON.parse(JSON.stringify(recipes.find(x=>x.id===id))); }
   else {
     STATE.editRecipe = { id:null, nome:'', codigo:'', plu:'', descricao:'',
-      pesoMassa:'', pesoLiquido:'', validade:'', preparacao:[], refIdx:0, favorito:false,
-      categoria: STATE.categoria || 'pao',
-      rende: perfil(STATE.categoria||'pao').rendePad || 4,
+      pesoMassa:'', pesoLiquido:'', validade:'', preparacao:[], refIdx:0, favorito:false, divisora:30,
+      categoria: AREA,
+      rende: 0,
       foto:'', tempo:'', dificuldade:'Fácil', sub:STATE.sub||'', criada:Date.now(),
       ingredientes:[newIng(STATE.categoria==='pao')] };
     if(ehSimples(STATE.editRecipe.categoria)){
@@ -1697,7 +1858,7 @@ function openForm(id){
       STATE.editRecipe.ingredientes.forEach(i=>i.unidade=up);
     }
   }
-  STATE.trocarArea=false; STATE.tempoUn='min';
+  STATE.tempoUn='min';
   STATE.foldOpen=['codigo','plu','descricao','pesoMassa','pesoLiquido','validade']
     .some(k=>STATE.editRecipe[k]!==''&&STATE.editRecipe[k]!=null);
   STATE.view='form'; render();
@@ -1724,22 +1885,14 @@ function cx(icone, titulo, sub, corpo, obrig, extraTopo){
 }
 
 function cabecaForm(r){
-  const c=cat(r.categoria);
   return `
     <div class="fh">
       <button class="bt" data-back-form>&larr;</button>
       <div>
-        <h1>${r.id?'Editar receita':'Nova receita'} · <span class="ar" id="trocaArea">${esc(c.nome)}</span></h1>
-        <div class="s">${r.id?'Altera o que precisares e guarda. Toca na área para a mudar.'
-                             :'Adiciona uma nova receita de '+esc(c.nome.toLowerCase())+'.'}</div>
+        <h1>${r.id?'Editar receita':'Nova receita'}</h1>
+        <div class="s">${r.id?'Altera o que precisares e guarda.':'Adiciona uma nova receita de pão.'}</div>
       </div>
-    </div>
-    ${STATE.trocarArea?`<div class="cx"><div class="ci">${IC.trocar}</div><div class="cc">
-      <div class="ct">Mudar de área</div>
-      <div class="cs">A receita passa para a área que escolheres.</div>
-      <div class="cb"><div class="seg-cat">
-        ${CATEGORIAS.map(x=>`<button type="button" class="${r.categoria===x.id?'on':''}" data-cat-form="${x.id}">${esc(x.nome)}</button>`).join('')}
-      </div></div></div></div>`:''}`;
+    </div>`;
 }
 
 /* Tempo: guardado sempre em minutos, mostrado em min ou h */
@@ -1784,8 +1937,8 @@ function cartaoIngredientes(r, corpo, titulo, sub){
 }
 
 function cartaoPreparacao(r, obrig){
-  return cx(IC.bread,'Preparação','Escreve um passo por linha. Ex.: Refogar a cebola no azeite...',
-    `<textarea class="input" id="f_prep" rows="6" placeholder="Refogar a cebola e o alho no azeite...&#10;Adicionar os ingredientes...&#10;Deixar cozinhar...">${esc((r.preparacao||[]).join('\n'))}</textarea>`,
+  return cx(IC.bread,'Preparação','Escreve um passo por linha. Ex.: Pesar a farinha e colocar na amassadeira...',
+    `<textarea class="input" id="f_prep" rows="6" placeholder="Pesar a farinha e colocar na amassadeira...&#10;Medir a água à temperatura desejada...&#10;Amassar 12 minutos...">${esc((r.preparacao||[]).join('\n'))}</textarea>`,
     obrig);
 }
 
@@ -1894,6 +2047,9 @@ function viewForm(){
         `<input class="input" id="f_nome" value="${esc(r.nome)}" placeholder="${esc(pf.exemplo)}">`, true)
     + cartaoIngredientes(r, ings, 'Matérias-primas',
         `${pf.base.sigla} soma 100% · REFERÊNCIA é por onde escala · ${pf.fora.sigla} não conta no rendimento`)
+    + cx(IC.nivel,'Divisora','Em quantos pães a divisora corta cada empelo',
+        `<div class="pilhas">${DIVISORAS.map(n=>
+          `<button type="button" data-divf="${n}" class="${divisoraDe(r)===n?'on':''}">${n} unidades</button>`).join('')}</div>`)
     + cartaoPreparacao(r, false)
     + cartaoImagem(r)
     + cx(IC.etiqueta,'Ficha do produto','Código, PLU, pesos e validade — tudo opcional',
@@ -2001,7 +2157,8 @@ function viewDefinicoes(){
     </div>
 
     <div class="set-group">
-      <div class="set-row"><div class="lbl">Dados<span class="s">${esc(tamanhoDados())} guardados · ${recipes.length} receitas${nFotos()?' · '+nFotos()+' com foto':''}</span></div></div>
+      <div class="set-row"><div class="lbl">Dados<span class="s">${esc(tamanhoDados())} guardados · ${receitasAtuais().length} receitas${nFotos()?' · '+nFotos()+' com foto':''}${espacoApertado()?' · <b style="color:var(--red)">quase cheio</b>':''}</span></div></div>
+      ${nEscondidas()?`<div class="set-row"><div class="lbl">Receitas de outras áreas<span class="s">${nEscondidas()} de sopas, cozinha, pastelaria ou temperos. Estão escondidas mas guardadas, e vão na cópia de segurança.</span></div><button class="btn danger small" id="btnEscondidas">Apagar</button></div>`:''}
       <div class="set-row"><div class="lbl">Cópia de segurança<span class="s">Tudo num ficheiro .json, fotos incluídas</span></div><button class="btn ghost small" id="btnBackup">Guardar</button></div>
       <div class="set-row"><div class="lbl">Restaurar<span class="s">Repõe a partir de uma cópia</span></div><button class="btn ghost small" id="btnImport">Restaurar</button></div>
       <div class="set-row"><div class="lbl">Exportar para Excel<span class="s">Folha .csv com todos os ingredientes</span></div><button class="btn ghost small" id="btnCsv">Exportar</button></div>
@@ -2054,9 +2211,14 @@ function bindBody(){
   const sb=document.getElementById('searchBox');
   if(sb) sb.oninput=()=>{
     STATE.search=sb.value;
-    const res=document.getElementById('results');
-    if(res){ res.innerHTML=recipeList(filtered()); bindResults(res); }
     const c=document.getElementById('clrSearch'); if(c) c.style.visibility=STATE.search?'visible':'hidden';
+    /* Espera que pares de escrever. Antes refazia a lista toda — com as
+       fotografias e tudo — a cada letra, e num telemóvel isso engasgava. */
+    clearTimeout(tempoBusca);
+    tempoBusca=setTimeout(()=>{
+      const res=document.getElementById('results');
+      if(res){ res.innerHTML=recipeList(filtered()); bindResults(res); }
+    }, 140);
   };
   const cs=document.getElementById('clrSearch');
   if(cs) cs.onclick=()=>{ STATE.search=''; render(); };
@@ -2066,6 +2228,12 @@ function bindBody(){
   const ed=$app.querySelector('[data-edit]'); if(ed) ed.onclick=()=>openForm(ed.dataset.edit);
   $app.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ STATE.calcMode=b.dataset.mode; STATE.calcValue=null; render(); });
   const cv=document.getElementById('calcVal'); if(cv) cv.oninput=()=>{ STATE.calcValue=cv.value; refreshCalc(); };
+  $app.querySelectorAll('[data-divv]').forEach(b=>b.onclick=()=>{
+    const r=recipes.find(x=>x.id===STATE.activeRecipe); if(!r) return;
+    /* em modo empelos, trocar de divisora muda o tamanho do empelo: recomeça */
+    if(STATE.calcMode==='empelos') STATE.calcValue=null;
+    STATE.div=+b.dataset.divv; render();
+  });
   const rs=$app.querySelector('[data-reset]'); if(rs) rs.onclick=()=>{ STATE.calcValue=null; render(); };
 
   // form
@@ -2116,36 +2284,28 @@ function bindBody(){
     fb.onclick=(e)=>{ if(e.target.closest('#rmFoto')) return; ff.click(); };
     ff.onchange=()=>{
       const f=ff.files&&ff.files[0]; if(!f) return;
-      if(f.size > 5*1024*1024){ toast('Imagem acima de 5 MB'); ff.value=''; return; }
-      encolherFoto(f, 900, dados=>{
-        if(!dados){ toast('Não consegui ler essa imagem'); return; }
-        syncForm(); STATE.editRecipe.foto=dados; render();
+      /* O limite de 5 MB que estava aqui recusava fotografias normais de
+         telemóvel, que hoje passam disso à vontade. Quem valida agora é o
+         encolherFoto, e o que importa é o tamanho DEPOIS de reduzida. */
+      encolherFoto(f, 820, dados=>{
+        if(!dados) return;                       // o encolherFoto já avisou
+        syncForm(); STATE.editRecipe.foto=dados;
+        if(espacoApertado()) toast('Atenção: o armazenamento está quase cheio');
+        render();
       });
       ff.value='';
     };
     const rf=document.getElementById('rmFoto');
     if(rf) rf.onclick=(e)=>{ e.stopPropagation(); syncForm(); STATE.editRecipe.foto=''; render(); };
   }
+  $app.querySelectorAll('[data-divf]').forEach(b=>b.onclick=()=>{
+    syncForm(); STATE.editRecipe.divisora=+b.dataset.divf; render();
+  });
   $app.querySelectorAll('[data-dif]').forEach(b=>b.onclick=()=>{
     syncForm(); STATE.editRecipe.dificuldade=b.dataset.dif; render();
   });
   const tu2=document.getElementById('f_tempoUn');
   if(tu2) tu2.onchange=()=>{ syncForm(); render(); };
-  const ta=document.getElementById('trocaArea');
-  if(ta) ta.onclick=()=>{ syncForm(); STATE.trocarArea=!STATE.trocarArea; render(); };
-  $app.querySelectorAll('[data-cat-form]').forEach(b=>b.onclick=()=>{
-    syncForm();
-    const r=STATE.editRecipe;
-    r.categoria=b.dataset.catForm;
-    STATE.trocarArea=false;
-    if(subsDe(r.categoria).indexOf(r.sub)<0) r.sub='';
-    if(ehSimples(r.categoria)){
-      const pf=perfil(r.categoria);
-      if(!(+r.rende>0)) r.rende=pf.rendePad||4;
-      r.ingredientes.forEach(i=>{ if(!i.unidade) i.unidade=pf.unidadePad||'g'; });
-    }
-    render();
-  });
   /* mais e menos das doses, no formulário e na receita */
   $app.querySelectorAll('[data-rende]').forEach(b=>b.onclick=()=>{
     syncForm();
@@ -2188,8 +2348,17 @@ function bindBody(){
   const ex=document.getElementById('btnExport'); if(ex) ex.onclick=exportData;
   const im=document.getElementById('btnImport'); const fi=document.getElementById('fileImport');
   if(im&&fi){ im.onclick=()=>fi.click(); fi.onchange=importData; }
+  const be=document.getElementById('btnEscondidas');
+  if(be) be.onclick=()=>{
+    const n=nEscondidas();
+    if(!confirm(`Apagar ${n} receita(s) de outras áreas? Não dá para desfazer. Se as quiseres guardar, faz antes uma cópia de segurança.`)) return;
+    const fora=new Set(recipes.filter(r=>r.categoria!==AREA).map(r=>r.id));
+    recipes=recipes.filter(r=>!fora.has(r.id)); recent=recent.filter(id=>!fora.has(id));
+    if(save(K.recipes,recipes)){ save(K.recent,recent); toast(n+' receita(s) apagada(s)'); }
+    render();
+  };
   const sd=document.getElementById('btnSeed');
-  if(sd) sd.onclick=()=>{ if(confirm('Repor as receitas de exemplo? Tudo o que alteraste nelas perde-se, e as receitas criadas por ti também.')){ recipes=seedRecipes().map(migrate); save(K.recipes,recipes); config.seedVer=SEED_VER; save(K.config,config); recent=[]; save(K.recent,recent); toast('Reposto'); render(); } };
+  if(sd) sd.onclick=()=>{ if(confirm('Repor as receitas de exemplo? Tudo o que alteraste nelas perde-se, e as receitas criadas por ti também.')){ recipes=seedRecipes().map(migrate); save(K.recipes,recipes); config.seedVer=SEED_VER; config.seedApagados=[]; save(K.config,config); recent=[]; save(K.recent,recent); toast('Reposto'); render(); } };
 }
 
 function bindResults(scope){
@@ -2206,7 +2375,7 @@ function bindResults(scope){
 
 function openRecipe(id){
   STATE.activeRecipe=id; STATE.view='detail'; STATE.calcMode='farinha'; STATE.calcValue=null;
-  STATE.aba='ingredientes'; STATE.escalaAberta=false;
+  STATE.aba='ingredientes'; STATE.escalaAberta=false; STATE.div=null;
   recent=[id].concat(recent.filter(x=>x!==id)).slice(0,8); save(K.recent,recent);
   render();
 }
@@ -2228,6 +2397,7 @@ function refreshCalc(){
   const totMass=baseYield(r)*factor;
   const tm=document.getElementById('totMass'); if(tm) tm.textContent=nfmt(totMass,3);
   const tu=document.getElementById('totUnits'); if(tu) tu.textContent=(+r.pesoMassa>0)?Math.round(totMass*1000/(+r.pesoMassa)):0;
+  const dr=document.getElementById('divRes'); if(dr) dr.innerHTML=divisoraTexto(r, totMass);
   const fn=document.getElementById('factorNote'); if(fn) fn.innerHTML=`Fator <b>${nfmt(factor,3)}×</b>`;
 }
 
@@ -2267,6 +2437,7 @@ function syncForm(){
 }
 
 let aGuardar=false;
+let tempoBusca=null;
 function saveRecipe(){
   if(aGuardar) return;              // trava contra duplo toque no botão
   syncForm();
@@ -2284,9 +2455,11 @@ function saveRecipe(){
   r.ingredientes.forEach((i,idx)=>{
     const nome=(i.nome||'').trim(), q=pnum(i.qtd);
     if(!nome || isNaN(q)) return;
-    const fases=(i.fases||[]).map(f=>({nome:(f.nome||'').trim(),qtd:pnum(f.qtd)}))
+    const fases=(i.fases||[]).map(f=>Object.assign({}, f, {nome:(f.nome||'').trim(),qtd:pnum(f.qtd)}))
                              .filter(f=>f.nome && !isNaN(f.qtd));
-    keep.push({i:{nome:nome,qtd:q,farinha:!!i.farinha,extra:!!i.extra,fases:fases}, old:idx});
+    /* guarda o resto (a unidade, por exemplo) para uma receita movida de
+       área e trazida de volta não perder nada pelo caminho */
+    keep.push({i:Object.assign({}, i, {nome:nome,qtd:q,farinha:!!i.farinha,extra:!!i.extra,fases:fases}), old:idx});
   });
   for(const k of keep){
     if(!k.i.fases.length) continue;
@@ -2309,7 +2482,7 @@ function saveRecipe(){
     descricao:(r.descricao||'').trim(), pesoMassa:pm, pesoLiquido:pnum(r.pesoLiquido)||0,
     validade:(r.validade||'').toString().trim(), preparacao:r.preparacao||[],
     ingredientes:ings, refIdx:refIdx, favorito:!!r.favorito,
-    categoria: CAT_POR_ID[r.categoria] ? r.categoria : (STATE.categoria||'pao'),
+    categoria: AREA, divisora: divisoraDe(r),
     foto:r.foto||'', tempo:Math.max(0,Math.round(pnum(r.tempo)||0)),
     dificuldade:DIFICULDADES.indexOf(r.dificuldade)>=0?r.dificuldade:'Fácil',
     sub:r.sub||'', criada:r.criada||Date.now(),
@@ -2323,24 +2496,22 @@ function saveRecipe(){
     recipes.push(rec);
     r.id = rec.id;   // impede que um segundo toque em Guardar crie outra cópia
   }
-  save(K.recipes,recipes);
+  /* se não houve espaço, o save já avisou: não dizer que guardou */
+  const ok=save(K.recipes,recipes);
   STATE.activeRecipe=rec.id; STATE.view='detail'; STATE.calcMode='farinha'; STATE.calcValue=null;
   aGuardar=true; setTimeout(()=>{aGuardar=false;},600);
-  /* mudaste a área da receita: acompanha-a, senão parecia que tinha desaparecido */
-  if(rec.categoria !== STATE.categoria){
-    STATE.categoria = rec.categoria; save(K.ultimaCat,rec.categoria); gravarSessao();
-    toast('Guardada em '+cat(rec.categoria).nome);
-  } else toast('Receita guardada');
+  if(ok) toast('Receita guardada');
   render();
 }
 
 function guardarSimples(r){
   const pf=perfil(r.categoria);
   const ings=r.ingredientes
-    .map(i=>({nome:(i.nome||'').trim(), qtd:pnum(i.qtd), unidade:i.unidade||pf.unidadePad||'g',
-              farinha:false, extra:false, fases:[]}))
+    .map(i=>Object.assign({}, i, {
+       nome:(i.nome||'').trim(), qtd:pnum(i.qtd), unidade:i.unidade||pf.unidadePad||'g',
+       farinha:false, extra:false, fases:[]}))
     .filter(i=>i.nome)
-    .map(i=>({...i, qtd: isNaN(i.qtd)?0:i.qtd}));
+    .map(i=>Object.assign({}, i, {qtd: isNaN(i.qtd)?0:i.qtd}));
   if(!ings.length){ toast('Adiciona pelo menos um ingrediente'); return; }
 
   const rende=Math.max(1, Math.round(pnum(r.rende)||pf.rendePad||4));
@@ -2357,20 +2528,27 @@ function guardarSimples(r){
   };
   const i = r.id ? recipes.findIndex(x=>x.id===r.id) : -1;
   if(i>=0) recipes[i]=rec; else { recipes.push(rec); r.id=rec.id; }
-  save(K.recipes,recipes);
+  const ok=save(K.recipes,recipes);
 
   STATE.activeRecipe=rec.id; STATE.view='detail'; STATE.calcValue=null;
   aGuardar=true; setTimeout(()=>{aGuardar=false;},600);
   if(rec.categoria!==STATE.categoria){
     STATE.categoria=rec.categoria; save(K.ultimaCat,rec.categoria); gravarSessao();
-    toast('Guardada em '+cat(rec.categoria).nome);
-  } else toast('Receita guardada');
+    if(ok) toast('Guardada em '+cat(rec.categoria).nome);
+  } else if(ok) toast('Receita guardada');
   render();
 }
 
 function deleteRecipe(){
   const r=STATE.editRecipe; if(!r.id)return;
   if(!confirm('Eliminar esta receita?'))return;
+  /* Era uma receita de exemplo: fica registada como apagada, senão voltava
+     sozinha na atualização seguinte da app. */
+  const alvo=recipes.find(x=>x.id===r.id);
+  if(alvo && alvo.seedId){
+    const lista=Array.isArray(config.seedApagados)?config.seedApagados:[];
+    if(lista.indexOf(alvo.seedId)<0){ lista.push(alvo.seedId); config.seedApagados=lista; save(K.config,config); }
+  }
   recipes=recipes.filter(x=>x.id!==r.id); save(K.recipes,recipes);
   recent=recent.filter(x=>x!==r.id); save(K.recent,recent);
   STATE.activeRecipe=null; STATE.view='list'; STATE.tab='receitas'; toast('Eliminada'); render();
@@ -2392,23 +2570,41 @@ function comparaVersao(a,b){
   return 0;
 }
 
+let pedidoUpd=0;
 function verificarAtualizacoes(){
   const repo=(config.repo||'').trim().replace(/^https?:\/\/github\.com\//i,'').replace(/\/+$/,'');
-  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){
-    STATE.updInfo={tipo:'erro', html:'<b>Falta o repositório</b>Escreve-o como <i>utilizador/repositorio</i>, por exemplo Bernas717/padaria.'};
+  /* Cada parte tem de ser um nome a sério. O "[\w.-]+" de antes deixava
+     passar "utilizador/..", que no endereço subia um nível e ia pedir outra
+     coisa ao GitHub. */
+  const partes=repo.split('/');
+  const valido = partes.length===2 && partes.every(p=>/^[A-Za-z0-9_.-]{1,100}$/.test(p) && p!=='.' && p!=='..');
+  if(!valido){
+    STATE.updInfo={tipo:'erro', html:'<b>Falta o repositório</b>Escreve-o como <i>utilizador/repositorio</i>, por exemplo Bernas717/receitas.'};
     return render();
   }
   STATE.updInfo={tipo:'atual', html:'A verificar...'};
   render();
 
-  fetch(`https://api.github.com/repos/${repo}/releases/latest`, {headers:{'Accept':'application/vnd.github+json'}})
+  /* Sem isto, uma rede que não responde deixava o "A verificar..." para
+     sempre no ecrã. E dois toques seguidos no botão faziam dois pedidos:
+     o marcador garante que só a última resposta é mostrada. */
+  const meu = (++pedidoUpd);
+  const ctrl = (typeof AbortController!=='undefined') ? new AbortController() : null;
+  const relogio = setTimeout(()=>{ if(ctrl) ctrl.abort(); }, 12000);
+  const fim = ()=>clearTimeout(relogio);
+
+  fetch(`https://api.github.com/repos/${encodeURIComponent(partes[0])}/${encodeURIComponent(partes[1])}/releases/latest`,
+        {headers:{'Accept':'application/vnd.github+json'}, signal: ctrl?ctrl.signal:undefined})
     .then(res=>{
+      fim();
+      if(meu!==pedidoUpd) throw {ignorar:true};
       if(res.status===404) throw {cod:404};
       if(res.status===403) throw {cod:403};
       if(!res.ok) throw {cod:res.status};
       return res.json();
     })
     .then(rel=>{
+      if(meu!==pedidoUpd) return;
       const tag=(rel.tag_name||'').replace(/^v/i,'');
       const dif=comparaVersao(tag, APP_VER);
       const apk=(rel.assets||[]).find(a=>/\.apk$/i.test(a.name||''));
@@ -2427,9 +2623,12 @@ function verificarAtualizacoes(){
       render();
     })
     .catch(e=>{
+      fim();
+      if((e && e.ignorar) || meu!==pedidoUpd) return;
       let m;
       if(e && e.cod===404) m='<b>Não encontrei esse repositório</b>Ou o nome está errado, ou ainda não publicaste nenhuma versão lá. Confere o nome acima.';
       else if(e && e.cod===403) m='<b>O GitHub recusou o pedido</b>Demasiados pedidos seguidos. Tenta daqui a bocado.';
+      else if(e && e.name==='AbortError') m='<b>O GitHub demorou demasiado</b>A ligação não respondeu em 12 segundos. Tenta outra vez.';
       else m='<b>Não consegui ligar ao GitHub</b>Verifica a ligação à internet e tenta outra vez.';
       STATE.updInfo={tipo:'erro', html:m};
       render();
@@ -2447,7 +2646,17 @@ function tamanhoDados(){
   try{ for(const k of Object.values(K)){ const v=localStorage.getItem(k); if(v) t+=v.length; } }catch(e){}
   return bytesTexto(t);
 }
-function nFotos(){ return recipes.filter(r=>r.foto).length; }
+function nFotos(){ return receitasAtuais().filter(r=>r.foto).length; }
+/* receitas que não são de pão: vieram das versões com várias áreas */
+function nEscondidas(){ return recipes.filter(r=>r.categoria!==AREA).length; }
+/* O armazenamento do browser ronda os 5 MB. Vale a pena avisar antes de
+   encher, em vez de deixar o utilizador descobrir quando já não guarda. */
+function bytesDados(){
+  let t=0;
+  try{ for(const k of Object.values(K)){ const v=localStorage.getItem(k); if(v) t+=v.length; } }catch(e){}
+  return t;
+}
+function espacoApertado(){ return bytesDados() > 3.6*1024*1024; }
 
 function descarregar(nome, conteudo, tipo){
   const blob=new Blob([conteudo],{type:tipo});
@@ -2464,21 +2673,33 @@ function carimbo(){
    Os utilizadores e os PIN ficam de fora de propósito — não vale a pena
    andar com PIN dentro de um ficheiro que se partilha. */
 function fazerBackup(){
+  /* A cópia não leva utilizadores nem PIN de propósito: ela anda pelo
+     WhatsApp e pela nuvem, e não é sítio para isso. Da configuração só vai
+     o que é inofensivo. */
   const dados={
-    app:'padaria', versao:APP_VER, data:new Date().toISOString(),
-    receitas:recipes, config:config, recentes:recent
+    app:'receitas', versao:APP_VER, data:new Date().toISOString(),
+    receitas:recipes,
+    config:{ appName:config.appName, seedApagados:config.seedApagados||[] },
+    recentes:recent
   };
   const txt=JSON.stringify(dados,null,2);
-  descarregar(`padaria-copia-${carimbo()}.json`, txt, 'application/json');
+  descarregar(`receitas-copia-${carimbo()}.json`, txt, 'application/json');
   toast(`Cópia guardada · ${bytesTexto(txt.length)}`);
 }
 
 function exportarCsv(){
   const sep=';';   // o Excel português usa ponto e vírgula
-  const q=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`;
+  /* Uma receita chamada "=1+1" era lida pelo Excel como fórmula, mesmo entre
+     aspas. Pior: "=HYPERLINK(...)" ou "@..." conseguem puxar coisas de fora.
+     Um apóstrofo à frente obriga o Excel a tratar a célula como texto. */
+  const q=v=>{
+    let s=String(v==null?'':v);
+    if(/^[=+\-@\t\r]/.test(s)) s="'"+s;
+    return `"${s.replace(/"/g,'""')}"`;
+  };
   const linhas=[['Área','Receita','Código','PLU','Rende','Ingrediente','Quantidade','Unidade','Marca','Preparação']
     .map(q).join(sep)];
-  recipes.slice().sort((a,b)=>(a.categoria+a.nome).localeCompare(b.categoria+b.nome,'pt')).forEach(r=>{
+  receitasAtuais().slice().sort((a,b)=>(a.categoria+a.nome).localeCompare(b.categoria+b.nome,'pt')).forEach(r=>{
     const simples=ehSimples(r.categoria);
     const rende=simples? rendeBase(r)+' '+perfil(r.categoria).dose
                        : (baseUnits(r)? baseUnits(r)+' un' : '');
@@ -2495,7 +2716,7 @@ function exportarCsv(){
     });
   });
   /* o BOM faz o Excel abrir os acentos corretamente */
-  descarregar(`padaria-receitas-${carimbo()}.csv`, '﻿'+linhas.join('\r\n'), 'text/csv;charset=utf-8');
+  descarregar(`receitas-${carimbo()}.csv`, '﻿'+linhas.join('\r\n'), 'text/csv;charset=utf-8');
   toast('Folha exportada');
 }
 
@@ -2505,28 +2726,51 @@ function exportData(){
   a.download='receitas-padaria.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 function importData(e){
-  const f=e.target.files[0]; if(!f)return;
+  const f=e.target.files[0]; if(!f){ return; }
+  /* Um ficheiro enorme escolhido por engano (um vídeo, por exemplo) pendurava
+     a app a lê-lo todo para memória. 8 MB dá para milhares de receitas. */
+  if(f.size>8*1024*1024){ toast('Ficheiro demasiado grande para ser uma cópia de receitas'); e.target.value=''; return; }
   const rd=new FileReader();
+  rd.onerror=()=>{ toast('Não consegui ler o ficheiro'); };
   rd.onload=()=>{
     try{
       let d=JSON.parse(rd.result);
+      let cfgCopia=null, recCopia=null, quando='';
       /* aceita a cópia nova (um objeto) e as exportações antigas (uma lista) */
       if(d && !Array.isArray(d) && Array.isArray(d.receitas)){
-        if(!confirm(`Restaurar ${d.receitas.length} receitas da cópia de ${(d.data||'').slice(0,10)}? As atuais são substituídas.`)) return;
-        if(d.config){ config=Object.assign({},config,d.config); save(K.config,config); }
-        if(Array.isArray(d.recentes)){ recent=d.recentes; save(K.recent,recent); }
+        cfgCopia=d.config; recCopia=d.recentes; quando=(d.data||'').slice(0,10);
         d=d.receitas;
       }
       if(!Array.isArray(d)) throw 0;
-      recipes=d.map(x=>migrate({
-        id:x.id||uid(), nome:x.nome||'Sem nome', codigo:x.codigo||'', plu:x.plu||'',
-        descricao:x.descricao||'', pesoMassa:+x.pesoMassa||0, pesoLiquido:+x.pesoLiquido||0,
-        validade:x.validade||'', preparacao:x.preparacao||[], refIdx:x.refIdx, favorito:!!x.favorito,
-        ingredientes:x.ingredientes||[],
-        foto:x.foto||'', tempo:+x.tempo||0, dificuldade:x.dificuldade,
-        sub:x.sub||'', criada:x.criada||0, rende:x.rende
-      }));
-      save(K.recipes,recipes); toast('Restaurado ('+recipes.length+' receitas)'); render();
+      /* Só conta o que tem cara de receita. Antes um ficheiro como [1,2,3]
+         entrava como três receitas vazias. */
+      d=d.filter(x=>x && typeof x==='object' && !Array.isArray(x));
+      if(!d.length) throw 0;
+      /* A pergunta é agora feita nos DOIS formatos. Antes, uma exportação
+         antiga (uma lista) substituía tudo sem avisar. */
+      if(!confirm(`Restaurar ${d.length} receita(s)${quando?' da cópia de '+quando:''}?\nAs ${recipes.length} atuais são substituídas.`)) { e.target.value=''; return; }
+      /* Da configuração só se aceita o que é inofensivo. Uma cópia alterada
+         podia trazer requirePin:false e desligar o bloqueio da app, ou
+         apontar as atualizações para outro repositório. */
+      if(cfgCopia && typeof cfgCopia==='object'){
+        if(typeof cfgCopia.appName==='string') config.appName=cfgCopia.appName.slice(0,40);
+        if(Array.isArray(cfgCopia.seedApagados)) config.seedApagados=cfgCopia.seedApagados.filter(x=>typeof x==='string').slice(0,200);
+        save(K.config,config);
+      }
+      if(Array.isArray(recCopia)){ recent=recCopia.filter(x=>typeof x==='string').slice(0,8); save(K.recent,recent); }
+      /* Copiar a receita inteira e deixar o migrate normalizar.
+         Antes isto listava campo a campo e ficou a faltar a "categoria":
+         ao restaurar, as receitas de Sopas, Cozinha, Pastelaria e Temperos
+         caíam todas na Padaria. Uma lista de campos fica desatualizada
+         sempre que se acrescenta um; o migrate é o único sítio que sabe
+         quais são. */
+      recipes=d.map(x=>migrate(Object.assign({}, x, {
+        id: x.id || uid(),
+        nome: (x.nome||'').trim() || 'Sem nome',
+        ingredientes: Array.isArray(x.ingredientes) ? x.ingredientes : []
+      })));
+      if(save(K.recipes,recipes)) toast('Restaurado ('+recipes.length+' receitas)');
+      render();
     }catch(err){ toast('Ficheiro inválido'); }
   };
   rd.readAsText(f); e.target.value='';
@@ -2546,7 +2790,10 @@ function ligarArrasto(){
       linhas=[...$app.querySelectorAll(rowSel)];
       const linha=pg.closest(rowSel);
       if(linha) linha.classList.add('a-mover');
-      pg.setPointerCapture(ev.pointerId);
+      /* Depois de um render os elementos são novos e o pointerId reenviado
+         já não está ativo: o setPointerCapture atirava NotFoundError e o
+         arrastar morria a meio. */
+      try{ pg.setPointerCapture(ev.pointerId); }catch(_){}
 
       const mover=(e)=>{
         const y=e.clientY;
@@ -2571,7 +2818,9 @@ function ligarArrasto(){
       };
       const largar=()=>{
         pg.onpointermove=null; pg.onpointerup=null; pg.onpointercancel=null;
-        const l=$app.querySelector('.a-mover'); if(l) l.classList.remove('a-mover');
+        /* todas, não só a primeira: com os renders pelo meio ficavam linhas
+           marcadas para trás */
+        $app.querySelectorAll('.a-mover').forEach(l=>l.classList.remove('a-mover'));
         deId=null;
       };
       pg.onpointermove=mover;
@@ -2581,27 +2830,62 @@ function ligarArrasto(){
   });
 }
 
-/* Redimensiona e comprime para caber no armazenamento do browser */
+/* Redimensiona e comprime para caber no armazenamento do browser.
+   Mudou em relação à versão anterior:
+   - Já não lê a fotografia toda para texto antes de a reduzir. Uma foto de
+     12 MP dava um texto de ~50 MB na memória do telemóvel, e nos telemóveis
+     mais fracos a app fechava-se ali. Agora passa-se a imagem ao canvas por
+     referência (createObjectURL) e liberta-se logo.
+   - Respeita a orientação da fotografia. Fotos tiradas de pé apareciam
+     deitadas em alguns telemóveis.
+   - Recusa ficheiros absurdos e ficheiros que não são imagens. */
+const FOTO_MAX_BYTES = 20*1024*1024;
+/* 240 KB por fotografia parecia pouco, mas o armazenamento do browser são
+   cerca de 5 MB no total: dava para 21 receitas com foto e a 22ª já não
+   guardava. A 105 KB cabem mais de 45, e numa lista de telemóvel não se
+   nota diferença. */
+const FOTO_MAX_GUARDADA = 108000;
+
 function encolherFoto(ficheiro, maxLado, feito){
-  const fr=new FileReader();
-  fr.onerror=()=>feito(null);
-  fr.onload=()=>{
-    const img=new Image();
-    img.onerror=()=>feito(null);
-    img.onload=()=>{
-      let {width:w, height:h}=img;
-      const esc_=Math.min(1, maxLado/Math.max(w,h));
-      w=Math.round(w*esc_); h=Math.round(h*esc_);
-      const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
-      cv.getContext('2d').drawImage(img,0,0,w,h);
-      /* baixa a qualidade até caber em ~180 KB */
-      let q=0.75, out=cv.toDataURL('image/jpeg',q);
-      while(out.length>240000 && q>0.35){ q-=0.12; out=cv.toDataURL('image/jpeg',q); }
-      feito(out);
-    };
-    img.src=fr.result;
+  if(!ficheiro){ return feito(null); }
+  if(ficheiro.type && !/^image\//i.test(ficheiro.type)){ toast('Esse ficheiro não é uma imagem'); return feito(null); }
+  if(ficheiro.size > FOTO_MAX_BYTES){ toast('Fotografia demasiado grande'); return feito(null); }
+
+  const desenhar=(fonte, w, h)=>{
+    const f=Math.min(1, maxLado/Math.max(w,h));
+    const lw=Math.max(1,Math.round(w*f)), lh=Math.max(1,Math.round(h*f));
+    const cv=document.createElement('canvas'); cv.width=lw; cv.height=lh;
+    const cx=cv.getContext('2d');
+    cx.imageSmoothingQuality='high';
+    cx.drawImage(fonte,0,0,lw,lh);
+    let q=0.75, out=cv.toDataURL('image/jpeg',q);
+    while(out.length>FOTO_MAX_GUARDADA && q>0.3){ q-=0.1; out=cv.toDataURL('image/jpeg',q); }
+    /* não há nada a fazer: mesmo no mínimo não cabe */
+    if(out.length>FOTO_MAX_GUARDADA*1.6){ toast('Não consegui reduzir essa fotografia'); return feito(null); }
+    feito(out);
   };
-  fr.readAsDataURL(ficheiro);
+
+  /* caminho preferido: respeita a orientação e gasta menos memória */
+  if(typeof createImageBitmap==='function'){
+    createImageBitmap(ficheiro, {imageOrientation:'from-image'})
+      .then(bm=>{ try{ desenhar(bm, bm.width, bm.height); } finally { if(bm.close) bm.close(); } })
+      .catch(()=>viaImagem());
+    return;
+  }
+  viaImagem();
+
+  function viaImagem(){
+    const url = (typeof URL!=='undefined' && URL.createObjectURL) ? URL.createObjectURL(ficheiro) : null;
+    const img=new Image();
+    const limpar=()=>{ if(url && URL.revokeObjectURL) URL.revokeObjectURL(url); };
+    img.onerror=()=>{ limpar(); toast('Não consegui abrir essa fotografia'); feito(null); };
+    img.onload=()=>{ try{ desenhar(img, img.naturalWidth||img.width, img.naturalHeight||img.height); } finally { limpar(); } };
+    if(url){ img.src=url; return; }
+    const fr=new FileReader();
+    fr.onerror=()=>feito(null);
+    fr.onload=()=>{ img.src=fr.result; };
+    fr.readAsDataURL(ficheiro);
+  }
 }
 
 /* ---------------- Relógio ---------------- */
@@ -2615,10 +2899,14 @@ function updateClock(){
 }
 setInterval(()=>{ if(STATE.screen==='app') updateClock(); }, 20000);
 
-/* ---------------- Toast ---------------- */
-let toastT;
+/* ---------------- Toast ----------------
+   A declaração está lá em cima, junto à persistência: o toast pode ser
+   chamado durante o arranque (armazenamento cheio) e antes a app rebentava
+   com "Cannot access 'toastT' before initialization". */
 function toast(msg){
-  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  const t=document.getElementById('toast');
+  if(!t){ aviso=msg; return; }          // ainda não há ecrã: guarda para depois
+  t.textContent=msg; t.classList.add('show');
   clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),1800);
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
@@ -2677,7 +2965,7 @@ function seedRecipes(){
       ]},
 
     { id:uid(), seedId:'avo', nome:'Pão da Avó', codigo:'319766', plu:'28755', descricao:'Mistura e amassadura de farinha, água, sal, levedura e melhorante.',
-      pesoMassa:500, pesoLiquido:400, validade:'1', refIdx:0, favorito:false, categoria:'pao',
+      pesoMassa:500, pesoLiquido:400, validade:'1', divisora:20, refIdx:0, favorito:false, categoria:'pao',
       ingredientes:[
         {nome:'Farinha de Trigo T65',qtd:8,farinha:true,extra:false},
         {nome:'Farinha de Trigo T80',qtd:2,farinha:true,extra:false},
@@ -2804,6 +3092,24 @@ function seedRecipes(){
         'Este pão não pode ir ao frio.',
       ]},
   ];
+}
+
+/* ---------------------------------------------------------------------
+   Rede de segurança. Um erro não previsto deixava a app com o ecrã
+   branco e sem saída — foi o que aconteceu com o bug das fases. Agora
+   mostra-se o que falhou e dá-se um caminho de volta, com as receitas
+   intactas no armazenamento.
+   --------------------------------------------------------------------- */
+if(typeof window!=='undefined'){
+  window.addEventListener('error', (ev)=>{
+    if(!$app || ($app.innerHTML||'').trim()!=='') return;    // a app está a funcionar
+    ecraDeErro(ev.error || ev.message || 'erro desconhecido');
+  });
+  window.addEventListener('unhandledrejection', (ev)=>{
+    const r=ev&&ev.reason;
+    if(r && (r.ignorar || r.name==='AbortError')) return;     // já tratados
+    console.warn('promessa falhada:', r);
+  });
 }
 
 render();
