@@ -196,6 +196,10 @@
   .div-res .grande{font-size:26px;font-weight:800;color:var(--green-dark);line-height:1.1;margin:4px 0 2px}
   .div-res .sobra{margin-top:6px;font-size:12.5px}
   .emp-campo{margin-bottom:12px}
+  .emp-auto{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .emp-auto .lbl{font-weight:700;font-size:14px;color:var(--teal)}
+  .emp-auto .lbl .s{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:2px}
+  .div-res.velho{opacity:.45}
   .emp-campo label{display:block;font-weight:700;font-size:13px;color:var(--teal);margin:0 0 6px 2px}
   .qa button.larga{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}
   .qa button.larga .s{display:block;font-weight:500;font-size:12px;color:var(--muted);margin-top:2px}
@@ -696,6 +700,7 @@ const CHANGELOG = [
      ['add','Calculadora de empelos no Início, sem abrir nenhuma receita. Escolhes a divisora (20 ou 30) e o peso de cada pão, e escreves os números tu.'],
      ['add','Modo "Tenho massa": escreves os kg de massa e diz quantos empelos dá, quanto pesa cada um e o que sobra.'],
      ['add','Modo "Quero empelos": escreves quantos empelos queres e diz quantos kg de massa precisas e quantos pães saem.'],
+     ['add','Interruptor "Calcular automaticamente" na calculadora de empelos. Ligado, o resultado muda enquanto escreves. Desligado, só calcula quando carregas em Calcular ou no Enter do teclado. A app lembra-se da escolha.'],
    ]},
 
  { v:'0.5', data:'20-12-2026', nota:'A app volta a ser só de pão.',
@@ -960,7 +965,7 @@ let STATE = {
   currentUser:null, activeRecipe:null, editRecipe:null,
   search:'', calcMode:'farinha', calcValue:null, foldOpen:false, trocarArea:false, tempoUn:'min',
   sub:'', ordem:'az', vista:'lista', aba:'ingredientes', cozinhar:null, passo:0, escalaAberta:false, updInfo:null, div:null,
-  emp:{modo:'massa', div:30, pao:'', massa:'', quero:''},
+  emp:{modo:'massa', div:30, pao:'', massa:'', quero:'', feito:null},
 };
 
 let users   = load(K.users, []);
@@ -1829,15 +1834,29 @@ function viewEmpelos(){
         ${e.modo==='massa'
           ? `<div class="calc-input"><input id="empMassa" inputmode="decimal" placeholder="16,540" value="${esc(e.massa)}"><span class="unit">kg massa</span></div>`
           : `<div class="calc-input"><input id="empQuero" inputmode="decimal" placeholder="4" value="${esc(e.quero)}"><span class="unit">empelos</span></div>`}
+        ${empAuto()?'':`<button class="btn" id="empCalc" style="margin-top:12px">${IC.scale}Calcular</button>`}
+        <div class="emp-auto">
+          <div class="lbl">Calcular automaticamente<span class="s">${empAuto()?'O resultado muda enquanto escreves':'Só calcula quando carregas em Calcular'}</span></div>
+          <div class="switch ${empAuto()?'on':''}" id="togEmpAuto"></div>
+        </div>
       </div>
     </div>
 
     <div class="card">
       <div class="card-t">Resultado</div>
-      <div class="card-b"><div class="div-res" id="empRes">${empelosTexto()}</div></div>
+      <div class="card-b"><div class="div-res" id="empRes">${empAuto()?empelosTexto():empResManual()}</div></div>
     </div>`;
 }
 
+function empAuto(){ return config.empAuto!==false; }
+/* No modo manual mostra o último cálculo feito, e fica esbatido se os
+   números já mudaram desde então */
+function empResManual(){
+  const e=STATE.emp;
+  if(!e.feito) return 'Escreve os números e carrega em <b>Calcular</b>.';
+  return e.feito.html;
+}
+function chaveEmp(){ const e=STATE.emp; return [e.modo,e.div,e.pao,e.massa,e.quero].join('|'); }
 function empelosTexto(){
   const e=STATE.emp, dv=e.div, pao=pnum(e.pao);
   if(!(pao>0)) return 'Escreve o <b>peso de cada pão</b>.';
@@ -2284,13 +2303,27 @@ function bindBody(){
   const qn=document.getElementById('qaNew'); if(qn) qn.onclick=()=>openForm(null);
   const qe=document.getElementById('qaEmp'); if(qe) qe.onclick=()=>{ STATE.view='empelos'; render(); };
   const be2=$app.querySelector('[data-back-emp]'); if(be2) be2.onclick=()=>{ STATE.view='list'; render(); };
-  $app.querySelectorAll('[data-empdiv]').forEach(b=>b.onclick=()=>{ STATE.emp.div=+b.dataset.empdiv; render(); });
-  $app.querySelectorAll('[data-empmodo]').forEach(b=>b.onclick=()=>{ STATE.emp.modo=b.dataset.empmodo; render(); });
+  $app.querySelectorAll('[data-empdiv]').forEach(b=>b.onclick=()=>{ STATE.emp.div=+b.dataset.empdiv; render(); empMostrar(); });
+  $app.querySelectorAll('[data-empmodo]').forEach(b=>b.onclick=()=>{ STATE.emp.modo=b.dataset.empmodo; render(); empMostrar(); });
   /* só o resultado muda: o teclado não fecha a meio */
+  const empMostrar=()=>{
+    const r=document.getElementById('empRes'); if(!r) return;
+    if(empAuto()){ r.innerHTML=empelosTexto(); r.classList.remove('velho'); return; }
+    const f=STATE.emp.feito;
+    r.classList.toggle('velho', !!f && f.chave!==chaveEmp());
+  };
+  const empCalcular=()=>{
+    STATE.emp.feito={html:empelosTexto(), chave:chaveEmp()};
+    const r=document.getElementById('empRes'); if(r){ r.innerHTML=STATE.emp.feito.html; r.classList.remove('velho'); }
+  };
   [['empPao','pao'],['empMassa','massa'],['empQuero','quero']].forEach(([id,k])=>{
-    const el=document.getElementById(id);
-    if(el) el.oninput=()=>{ STATE.emp[k]=el.value; const r=document.getElementById('empRes'); if(r) r.innerHTML=empelosTexto(); };
+    const el=document.getElementById(id); if(!el) return;
+    el.oninput=()=>{ STATE.emp[k]=el.value; empMostrar(); };
+    el.onkeydown=(ev)=>{ if(ev.key==='Enter'){ ev.preventDefault(); empCalcular(); } };
   });
+  const ec=document.getElementById('empCalc'); if(ec) ec.onclick=empCalcular;
+  const ta2=document.getElementById('togEmpAuto');
+  if(ta2) ta2.onclick=()=>{ config.empAuto=!empAuto(); save(K.config,config); STATE.emp.feito=null; render(); };
   const cr=document.getElementById('clrRecent'); if(cr) cr.onclick=()=>{ recent=[]; save(K.recent,recent); render(); };
 
   // pesquisa
