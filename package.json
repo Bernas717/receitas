@@ -1,6 +1,6 @@
 {
   "name": "receitas",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Receitas de pão — guardar receitas e calcular quantidades, empelos e divisoras",
   "devDependencies": {

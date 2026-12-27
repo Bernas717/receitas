@@ -195,6 +195,10 @@
   .div-res b{color:var(--teal)}
   .div-res .grande{font-size:26px;font-weight:800;color:var(--green-dark);line-height:1.1;margin:4px 0 2px}
   .div-res .sobra{margin-top:6px;font-size:12.5px}
+  .emp-campo{margin-bottom:12px}
+  .emp-campo label{display:block;font-weight:700;font-size:13px;color:var(--teal);margin:0 0 6px 2px}
+  .qa button.larga{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}
+  .qa button.larga .s{display:block;font-weight:500;font-size:12px;color:var(--muted);margin-top:2px}
   .legend{font-size:11px;color:var(--muted);margin-top:12px;line-height:1.6}
 
   .prep{padding-left:20px;margin:0}
@@ -687,6 +691,13 @@ function iconeCat(id){ return {pao:'bread',sopa:'sopa',cozinha:'cozinha',pastela
    tipos: add (adição) · chg (alteração) · fix (correção) · rem (remoção) */
 
 const CHANGELOG = [
+ { v:'0.6', data:'27-12-2026', nota:'Calculadora de empelos à mão.',
+   linhas:[
+     ['add','Calculadora de empelos no Início, sem abrir nenhuma receita. Escolhes a divisora (20 ou 30) e o peso de cada pão, e escreves os números tu.'],
+     ['add','Modo "Tenho massa": escreves os kg de massa e diz quantos empelos dá, quanto pesa cada um e o que sobra.'],
+     ['add','Modo "Quero empelos": escreves quantos empelos queres e diz quantos kg de massa precisas e quantos pães saem.'],
+   ]},
+
  { v:'0.5', data:'20-12-2026', nota:'A app volta a ser só de pão.',
    linhas:[
      ['rem','Acabou o ecrã de escolha de área depois do PIN. Entras diretamente nas receitas de pão.'],
@@ -949,6 +960,7 @@ let STATE = {
   currentUser:null, activeRecipe:null, editRecipe:null,
   search:'', calcMode:'farinha', calcValue:null, foldOpen:false, trocarArea:false, tempoUn:'min',
   sub:'', ordem:'az', vista:'lista', aba:'ingredientes', cozinhar:null, passo:0, escalaAberta:false, updInfo:null, div:null,
+  emp:{modo:'massa', div:30, pao:'', massa:'', quero:''},
 };
 
 let users   = load(K.users, []);
@@ -1322,6 +1334,7 @@ function renderApp(){
   if(STATE.view==='detail')          body=viewDetail();
   else if(STATE.view==='form')       body=viewForm();
   else if(STATE.view==='changelog')  body=viewChangelog();
+  else if(STATE.view==='empelos')    body=viewEmpelos();
   else if(STATE.tab==='inicio')      body=viewInicio();
   else if(STATE.tab==='receitas')    body=viewReceitas();
   else if(STATE.tab==='definicoes')  body=viewDefinicoes();
@@ -1381,6 +1394,7 @@ function viewInicio(){
     <div class="qa">
       <button class="primary" id="qaSearch">${IC.search}<span class="t">Pesquisar<br>Receita</span></button>
       <button id="qaNew">${IC.plus}<span class="t">Nova<br>Receita</span></button>
+      <button class="larga" id="qaEmp">${IC.scale}<span class="t">Calcular empelos<span class="s">À mão, sem abrir receita</span></span></button>
     </div>
 
     <div class="sect"><h3>Favoritas</h3>${favs.length?'<button data-goto="receitas">Ver todas</button>':''}</div>
@@ -1780,6 +1794,69 @@ function viewDetail(){
 
     ${prep}
   `;
+}
+
+/* ---------------- CALCULADORA DE EMPELOS ----------------
+   À mão, sem receita: divisora, peso de cada pão e, ou a massa que tens,
+   ou os empelos que queres. As contas são as mesmas do cartão Divisora. */
+function viewEmpelos(){
+  const e=STATE.emp;
+  return `
+    <div class="detail-hdr">
+      <button class="back" data-back-emp>&larr;</button>
+      <div class="ttl">Calcular empelos</div>
+    </div>
+    <p class="desc">Escreve os números tu. Não precisa de receita.</p>
+
+    <div class="card">
+      <div class="card-t">Divisora</div>
+      <div class="card-b">
+        <div class="seg" style="margin:0">${DIVISORAS.map(n=>`<button data-empdiv="${n}" class="${e.div===n?'active':''}">Divisora de ${n}</button>`).join('')}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-t">Números</div>
+      <div class="card-b">
+        <div class="emp-campo">
+          <label>Peso de cada pão</label>
+          <div class="calc-input"><input id="empPao" inputmode="decimal" placeholder="70" value="${esc(e.pao)}"><span class="unit">g</span></div>
+        </div>
+        <div class="seg">
+          <button data-empmodo="massa" class="${e.modo==='massa'?'active':''}">Tenho massa</button>
+          <button data-empmodo="quero" class="${e.modo==='quero'?'active':''}">Quero empelos</button>
+        </div>
+        ${e.modo==='massa'
+          ? `<div class="calc-input"><input id="empMassa" inputmode="decimal" placeholder="16,540" value="${esc(e.massa)}"><span class="unit">kg massa</span></div>`
+          : `<div class="calc-input"><input id="empQuero" inputmode="decimal" placeholder="4" value="${esc(e.quero)}"><span class="unit">empelos</span></div>`}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-t">Resultado</div>
+      <div class="card-b"><div class="div-res" id="empRes">${empelosTexto()}</div></div>
+    </div>`;
+}
+
+function empelosTexto(){
+  const e=STATE.emp, dv=e.div, pao=pnum(e.pao);
+  if(!(pao>0)) return 'Escreve o <b>peso de cada pão</b>.';
+  const pe=pao*dv/1000;                                   // kg por empelo
+  const cab=`Cada empelo pesa <b>${nfmt(pe,3)} kg</b> · ${dv} pães de ${nfmt(pao,0)} g`;
+  if(e.modo==='quero'){
+    const q=pnum(e.quero);
+    if(!(q>0)) return cab+'<div class="sobra">Escreve quantos empelos queres.</div>';
+    return `${cab}
+      <div class="grande">${nfmt(q*pe,3)} kg</div>
+      de massa para ${nfmt(q,q%1?1:0)} ${q===1?'empelo':'empelos'} · ${Math.round(q*dv)} pães`;
+  }
+  const m=pnum(e.massa);
+  if(!(m>0)) return cab+'<div class="sobra">Escreve os kg de massa.</div>';
+  return `${cab}
+    <div class="grande">${(()=>{const n=Math.floor(m/pe+1e-9);return n+' '+(n===1?'empelo':'empelos');})()}</div>
+    com ${nfmt(m,3)} kg de massa · ${Math.round(m*1000/pao)} pães no total
+    ${(()=>{const n=Math.floor(m/pe+1e-9), sb=m-n*pe, su=Math.round(sb*1000/pao);
+       return sb>0.0005?`<div class="sobra">Sobram <b>${nfmt(sb,3)} kg</b>${su?` (${su} ${su===1?'pão':'pães'})`:''}</div>`:'';})()}`;
 }
 
 /* Quantos empelos dá a massa e o que sobra. Só com peso por unidade. */
@@ -2205,6 +2282,15 @@ function bindBody(){
   const qs=document.getElementById('qaSearch');
   if(qs) qs.onclick=()=>{ STATE.tab='receitas'; STATE.view='list'; render(); setTimeout(()=>{const s=document.getElementById('searchBox'); if(s)s.focus();},60); };
   const qn=document.getElementById('qaNew'); if(qn) qn.onclick=()=>openForm(null);
+  const qe=document.getElementById('qaEmp'); if(qe) qe.onclick=()=>{ STATE.view='empelos'; render(); };
+  const be2=$app.querySelector('[data-back-emp]'); if(be2) be2.onclick=()=>{ STATE.view='list'; render(); };
+  $app.querySelectorAll('[data-empdiv]').forEach(b=>b.onclick=()=>{ STATE.emp.div=+b.dataset.empdiv; render(); });
+  $app.querySelectorAll('[data-empmodo]').forEach(b=>b.onclick=()=>{ STATE.emp.modo=b.dataset.empmodo; render(); });
+  /* só o resultado muda: o teclado não fecha a meio */
+  [['empPao','pao'],['empMassa','massa'],['empQuero','quero']].forEach(([id,k])=>{
+    const el=document.getElementById(id);
+    if(el) el.oninput=()=>{ STATE.emp[k]=el.value; const r=document.getElementById('empRes'); if(r) r.innerHTML=empelosTexto(); };
+  });
   const cr=document.getElementById('clrRecent'); if(cr) cr.onclick=()=>{ recent=[]; save(K.recent,recent); render(); };
 
   // pesquisa
