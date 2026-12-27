@@ -200,6 +200,8 @@
   .emp-auto .lbl{font-weight:700;font-size:14px;color:var(--teal)}
   .emp-auto .lbl .s{display:block;font-weight:400;font-size:12px;color:var(--muted);margin-top:2px}
   .div-res.velho{opacity:.45}
+  .emp-res{margin-top:12px;padding:12px;border-radius:12px;background:#f2f9f2;border:1px solid #d6ecd6}
+  .emp-res .outra{margin-top:6px;font-size:12.5px}
   .emp-campo label{display:block;font-weight:700;font-size:13px;color:var(--teal);margin:0 0 6px 2px}
   .qa button.larga{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px}
   .qa button.larga .s{display:block;font-weight:500;font-size:12px;color:var(--muted);margin-top:2px}
@@ -695,12 +697,11 @@ function iconeCat(id){ return {pao:'bread',sopa:'sopa',cozinha:'cozinha',pastela
    tipos: add (adição) · chg (alteração) · fix (correção) · rem (remoção) */
 
 const CHANGELOG = [
- { v:'0.6', data:'27-12-2026', nota:'Calculadora de empelos à mão.',
+ { v:'0.6', data:'27-12-2026', nota:'Calculadora do peso do empelo.',
    linhas:[
-     ['add','Calculadora de empelos no Início, sem abrir nenhuma receita. Escolhes a divisora (20 ou 30) e o peso de cada pão, e escreves os números tu.'],
-     ['add','Modo "Tenho massa": escreves os kg de massa e diz quantos empelos dá, quanto pesa cada um e o que sobra.'],
-     ['add','Modo "Quero empelos": escreves quantos empelos queres e diz quantos kg de massa precisas e quantos pães saem.'],
-     ['add','Interruptor "Calcular automaticamente" na calculadora de empelos. Ligado, o resultado muda enquanto escreves. Desligado, só calcula quando carregas em Calcular ou no Enter do teclado. A app lembra-se da escolha.'],
+     ['add','Calcular empelos no Início, sem abrir nenhuma receita: escolhes a divisora (20 ou 30), escreves quanto queres que pese cada pão e diz logo quanto deve pesar o empelo. Por exemplo, 600 g na divisora de 30: empelo de 18,000 kg. Mostra também o peso na outra divisora.'],
+     ['add','Outras contas, opcionais: quantos empelos dá a massa que tens e o que sobra, ou quanta massa precisas para os empelos que queres.'],
+     ['add','Interruptor "Calcular automaticamente". Ligado, o resultado muda enquanto escreves. Desligado, só calcula quando carregas em Calcular ou no Enter do teclado. A app lembra-se da escolha.'],
    ]},
 
  { v:'0.5', data:'20-12-2026', nota:'A app volta a ser só de pão.',
@@ -1802,80 +1803,86 @@ function viewDetail(){
 }
 
 /* ---------------- CALCULADORA DE EMPELOS ----------------
-   À mão, sem receita: divisora, peso de cada pão e, ou a massa que tens,
-   ou os empelos que queres. As contas são as mesmas do cartão Divisora. */
+   À mão, sem receita. O principal: escreves o peso que queres em cada pão
+   e diz quanto deve pesar o empelo (pão × divisora). O resultado fica
+   logo por baixo do campo, para o teclado não o tapar.
+   Em baixo, opcional: quantos empelos dá uma massa, ou quanta massa
+   precisas para X empelos. */
 function viewEmpelos(){
-  const e=STATE.emp;
+  const e=STATE.emp, auto=empAuto();
   return `
     <div class="detail-hdr">
       <button class="back" data-back-emp>&larr;</button>
       <div class="ttl">Calcular empelos</div>
     </div>
-    <p class="desc">Escreve os números tu. Não precisa de receita.</p>
 
     <div class="card">
-      <div class="card-t">Divisora</div>
+      <div class="card-t">Peso do empelo</div>
       <div class="card-b">
-        <div class="seg" style="margin:0">${DIVISORAS.map(n=>`<button data-empdiv="${n}" class="${e.div===n?'active':''}">Divisora de ${n}</button>`).join('')}</div>
+        <div class="seg">${DIVISORAS.map(n=>`<button data-empdiv="${n}" class="${e.div===n?'active':''}">Divisora de ${n}</button>`).join('')}</div>
+        <div class="emp-campo" style="margin:0">
+          <label>Quanto queres que pese cada pão?</label>
+          <div class="calc-input"><input id="empPao" inputmode="decimal" placeholder="600" value="${esc(e.pao)}"><span class="unit">g</span></div>
+        </div>
+        ${auto?'':`<button class="btn" id="empCalc" style="margin-top:12px">${IC.scale}Calcular</button>`}
+        <div class="emp-res div-res" id="empRes">${auto?empPesoTexto():empMostraFeito('peso')}</div>
+        <div class="emp-auto">
+          <div class="lbl">Calcular automaticamente<span class="s">${auto?'O resultado muda enquanto escreves':'Só calcula quando carregas em Calcular'}</span></div>
+          <div class="switch ${auto?'on':''}" id="togEmpAuto"></div>
+        </div>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-t">Números</div>
+      <div class="card-t">Outras contas <span style="font-weight:500;opacity:.75;font-size:12px">opcional</span></div>
       <div class="card-b">
-        <div class="emp-campo">
-          <label>Peso de cada pão</label>
-          <div class="calc-input"><input id="empPao" inputmode="decimal" placeholder="70" value="${esc(e.pao)}"><span class="unit">g</span></div>
-        </div>
         <div class="seg">
           <button data-empmodo="massa" class="${e.modo==='massa'?'active':''}">Tenho massa</button>
           <button data-empmodo="quero" class="${e.modo==='quero'?'active':''}">Quero empelos</button>
         </div>
         ${e.modo==='massa'
-          ? `<div class="calc-input"><input id="empMassa" inputmode="decimal" placeholder="16,540" value="${esc(e.massa)}"><span class="unit">kg massa</span></div>`
+          ? `<div class="calc-input"><input id="empMassa" inputmode="decimal" placeholder="kg de massa" value="${esc(e.massa)}"><span class="unit">kg massa</span></div>`
           : `<div class="calc-input"><input id="empQuero" inputmode="decimal" placeholder="4" value="${esc(e.quero)}"><span class="unit">empelos</span></div>`}
-        ${empAuto()?'':`<button class="btn" id="empCalc" style="margin-top:12px">${IC.scale}Calcular</button>`}
-        <div class="emp-auto">
-          <div class="lbl">Calcular automaticamente<span class="s">${empAuto()?'O resultado muda enquanto escreves':'Só calcula quando carregas em Calcular'}</span></div>
-          <div class="switch ${empAuto()?'on':''}" id="togEmpAuto"></div>
-        </div>
+        <div class="emp-res div-res" id="empRes2">${auto?empExtraTexto():empMostraFeito('extra')}</div>
       </div>
-    </div>
-
-    <div class="card">
-      <div class="card-t">Resultado</div>
-      <div class="card-b"><div class="div-res" id="empRes">${empAuto()?empelosTexto():empResManual()}</div></div>
     </div>`;
 }
 
 function empAuto(){ return config.empAuto!==false; }
-/* No modo manual mostra o último cálculo feito, e fica esbatido se os
-   números já mudaram desde então */
-function empResManual(){
-  const e=STATE.emp;
-  if(!e.feito) return 'Escreve os números e carrega em <b>Calcular</b>.';
-  return e.feito.html;
-}
 function chaveEmp(){ const e=STATE.emp; return [e.modo,e.div,e.pao,e.massa,e.quero].join('|'); }
-function empelosTexto(){
+/* modo manual: o último cálculo feito, ou o convite para carregar */
+function empMostraFeito(qual){
+  const f=STATE.emp.feito;
+  if(!f) return qual==='peso' ? 'Escreve o peso e carrega em <b>Calcular</b>.' : '';
+  return f[qual];
+}
+
+/* O principal: peso do empelo para o pão que queres */
+function empPesoTexto(){
   const e=STATE.emp, dv=e.div, pao=pnum(e.pao);
-  if(!(pao>0)) return 'Escreve o <b>peso de cada pão</b>.';
-  const pe=pao*dv/1000;                                   // kg por empelo
-  const cab=`Cada empelo pesa <b>${nfmt(pe,3)} kg</b> · ${dv} pães de ${nfmt(pao,0)} g`;
+  if(!(pao>0)) return 'Escreve quanto queres que pese <b>cada pão</b>.';
+  const pe=pao*dv/1000, outra=DIVISORAS.find(n=>n!==dv);
+  return `Pesa cada empelo com
+    <div class="grande">${nfmt(pe,3)} kg</div>
+    ${dv} pães de ${nfmt(pao,pao%1?1:0)} g
+    <div class="outra">Na divisora de ${outra}: ${nfmt(pao*outra/1000,3)} kg</div>`;
+}
+
+/* Opcional: quantos empelos dá a massa, ou quanta massa para X empelos */
+function empExtraTexto(){
+  const e=STATE.emp, dv=e.div, pao=pnum(e.pao);
+  if(!(pao>0)) return 'Primeiro escreve o peso de cada pão, em cima.';
+  const pe=pao*dv/1000;
   if(e.modo==='quero'){
     const q=pnum(e.quero);
-    if(!(q>0)) return cab+'<div class="sobra">Escreve quantos empelos queres.</div>';
-    return `${cab}
-      <div class="grande">${nfmt(q*pe,3)} kg</div>
-      de massa para ${nfmt(q,q%1?1:0)} ${q===1?'empelo':'empelos'} · ${Math.round(q*dv)} pães`;
+    if(!(q>0)) return 'Escreve quantos empelos queres.';
+    return `Precisas de <b>${nfmt(q*pe,3)} kg</b> de massa · ${Math.round(q*dv)} pães`;
   }
   const m=pnum(e.massa);
-  if(!(m>0)) return cab+'<div class="sobra">Escreve os kg de massa.</div>';
-  return `${cab}
-    <div class="grande">${(()=>{const n=Math.floor(m/pe+1e-9);return n+' '+(n===1?'empelo':'empelos');})()}</div>
-    com ${nfmt(m,3)} kg de massa · ${Math.round(m*1000/pao)} pães no total
-    ${(()=>{const n=Math.floor(m/pe+1e-9), sb=m-n*pe, su=Math.round(sb*1000/pao);
-       return sb>0.0005?`<div class="sobra">Sobram <b>${nfmt(sb,3)} kg</b>${su?` (${su} ${su===1?'pão':'pães'})`:''}</div>`:'';})()}`;
+  if(!(m>0)) return 'Escreve os kg de massa que tens.';
+  const n=Math.floor(m/pe+1e-9), sb=m-n*pe, su=Math.round(sb*1000/pao);
+  return `Dá <b>${n} ${n===1?'empelo':'empelos'}</b> · ${Math.round(m*1000/pao)} pães no total
+    ${sb>0.0005?`<div class="sobra">Sobram <b>${nfmt(sb,3)} kg</b>${su?` (${su} ${su===1?'pão':'pães'})`:''}</div>`:''}`;
 }
 
 /* Quantos empelos dá a massa e o que sobra. Só com peso por unidade. */
@@ -2305,16 +2312,18 @@ function bindBody(){
   const be2=$app.querySelector('[data-back-emp]'); if(be2) be2.onclick=()=>{ STATE.view='list'; render(); };
   $app.querySelectorAll('[data-empdiv]').forEach(b=>b.onclick=()=>{ STATE.emp.div=+b.dataset.empdiv; render(); empMostrar(); });
   $app.querySelectorAll('[data-empmodo]').forEach(b=>b.onclick=()=>{ STATE.emp.modo=b.dataset.empmodo; render(); empMostrar(); });
-  /* só o resultado muda: o teclado não fecha a meio */
+  /* só os resultados mudam: o teclado não fecha a meio */
   const empMostrar=()=>{
-    const r=document.getElementById('empRes'); if(!r) return;
-    if(empAuto()){ r.innerHTML=empelosTexto(); r.classList.remove('velho'); return; }
-    const f=STATE.emp.feito;
-    r.classList.toggle('velho', !!f && f.chave!==chaveEmp());
+    const r1=document.getElementById('empRes'), r2=document.getElementById('empRes2'); if(!r1) return;
+    if(empAuto()){ r1.innerHTML=empPesoTexto(); if(r2) r2.innerHTML=empExtraTexto(); return; }
+    const f=STATE.emp.feito, velho=!!f && f.chave!==chaveEmp();
+    r1.classList.toggle('velho',velho); if(r2) r2.classList.toggle('velho',velho);
   };
   const empCalcular=()=>{
-    STATE.emp.feito={html:empelosTexto(), chave:chaveEmp()};
-    const r=document.getElementById('empRes'); if(r){ r.innerHTML=STATE.emp.feito.html; r.classList.remove('velho'); }
+    STATE.emp.feito={peso:empPesoTexto(), extra:empExtraTexto(), chave:chaveEmp()};
+    const r1=document.getElementById('empRes'), r2=document.getElementById('empRes2');
+    if(r1){ r1.innerHTML=STATE.emp.feito.peso; r1.classList.remove('velho'); }
+    if(r2){ r2.innerHTML=STATE.emp.feito.extra; r2.classList.remove('velho'); }
   };
   [['empPao','pao'],['empMassa','massa'],['empQuero','quero']].forEach(([id,k])=>{
     const el=document.getElementById(id); if(!el) return;
